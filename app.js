@@ -6018,6 +6018,7 @@
       if (typeof onPbSubjectChange === 'function') onPbSubjectChange();
     }
 
+    if (typeof syncIocSubjectLock_ === 'function') syncIocSubjectLock_();
     let defaultRoleTab = 'COMMITTEE';
     if (teacherHasRole(teacher, 'SUPER_ADMIN')) defaultRoleTab = 'ADMIN';
     else if (teacherHasRole(teacher, 'COMMITTEE_TEACHER')) defaultRoleTab = 'COMMITTEE';
@@ -8740,6 +8741,7 @@
       if (!strandSel || !strandSel.options.length) onPbSubjectChange();
       loadPracticeBankList();
     } else if (mode === 'IOC') {
+      syncIocSubjectLock_();
       const iocSubEl = document.getElementById('iocSubject');
       const tSub = STATE.currentTeacher && String(STATE.currentTeacher.subjectCode || '').trim();
       if (iocSubEl && !STATE.iocSubjectInitialized && ['61', '64', '65', '63'].includes(tSub)) {
@@ -8751,6 +8753,32 @@
   }
 
   /* ---- Tab 2C: Split-Screen Committee Exam IOC (+1 / 0 / -1) Studio & Official Reports ---- */
+  function syncIocSubjectLock_() {
+    const iocSubEl = document.getElementById('iocSubject');
+    if (!iocSubEl) return;
+    const teacher = STATE.currentTeacher;
+    const tSub = teacher && String(teacher.subjectCode || '').trim();
+    const isSuperAdmin = !!(teacher && typeof teacherHasRole === 'function' && teacherHasRole(teacher, 'SUPER_ADMIN'));
+    const shouldLock = !isSuperAdmin && ['61', '64', '65', '63'].includes(tSub);
+    Array.from(iocSubEl.options || []).forEach(opt => {
+      opt.hidden = shouldLock && opt.value !== tSub;
+      opt.disabled = shouldLock && opt.value !== tSub;
+    });
+    if (shouldLock) {
+      iocSubEl.value = tSub;
+      iocSubEl.disabled = true;
+      iocSubEl.title = 'ล็อกเฉพาะรายวิชาที่ท่านได้รับมอบหมาย';
+      iocSubEl.style.opacity = '0.9';
+      iocSubEl.style.cursor = 'not-allowed';
+      STATE.iocSubjectInitialized = true;
+    } else {
+      iocSubEl.disabled = false;
+      iocSubEl.title = '';
+      iocSubEl.style.opacity = '';
+      iocSubEl.style.cursor = '';
+    }
+  }
+
   function getIndicatorDescByCode_(subjectCode, indicatorCode) {
     if (!indicatorCode) return '';
     const norm = String(indicatorCode).replace(/\s+/g, ' ').trim();
@@ -8772,6 +8800,7 @@
   }
 
   async function loadExamIocData(forceRefreshPreview = false) {
+    syncIocSubjectLock_();
     const listEl = document.getElementById('iocItemsEvaluationList');
     const rightEl = document.getElementById('iocExamItemsPreviewList');
     const round = (document.getElementById('iocRound') && document.getElementById('iocRound').value) || 'PRE';
