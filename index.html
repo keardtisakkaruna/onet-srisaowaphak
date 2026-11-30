@@ -2898,17 +2898,17 @@
                   </div>
                 </div>
 
-                <!-- RIGHT SCREEN: Exam Items Preview (Per-Item + Original File View) -->
+                <!-- RIGHT SCREEN: Single Master Booklet PDF Viewer (Pre or Post only) -->
                 <div id="iocSplitRightCol" class="lg:col-span-6 gw-panel space-y-3">
                   <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style="border-color: var(--gw-line);">
                     <div class="min-w-0">
                       <div class="flex flex-wrap items-center gap-1.5">
-                        <h3 class="text-sm sm:text-base font-bold">ฝั่งขวา: ข้อสอบรายข้อ</h3>
+                        <h3 class="text-sm sm:text-base font-bold">ฝั่งขวา: เล่มข้อสอบฉบับสมบูรณ์</h3>
                         <span id="iocRightSourceBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" style="background: var(--gw-accent-soft); color: var(--gw-accent);">กำลังโหลด…</span>
                       </div>
-                      <p class="text-[11px]" style="color: var(--gw-muted);">แสดงตัวโจทย์ ตัวเลือก ภาพประกอบ ตาราง และเฉลยวิธีคิดรายข้อ</p>
+                      <p class="text-[11px]" style="color: var(--gw-muted);">แสดงเฉพาะเล่มฉบับสมบูรณ์พร้อมเฉลยของรอบที่เลือก (Pre หรือ Post) เลื่อนอ่านเทียบประเมินได้ทันที</p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-1.5">
+                    <div class="hidden flex-wrap items-center gap-1.5">
                       <button type="button" id="btnIocRightModeItems" onclick="setIocRightViewMode('ITEMS')" class="gw-btn-soft !py-1 !px-2.5 text-[11px] font-bold border" style="border-color: var(--gw-accent); color: var(--gw-accent);">
                         <i data-lucide="list-checks" aria-hidden="true" class="w-3.5 h-3.5"></i><span>รายข้อ</span>
                       </button>
@@ -2921,13 +2921,13 @@
                     </div>
                   </div>
 
-                  <!-- Mode 1: Per-Item Exam Cards -->
-                  <div id="iocExamItemsPreviewList" class="ioc-pane-scroll space-y-2.5"></div>
+                  <!-- Legacy Per-Item container (hidden — single master booklet PDF mode active) -->
+                  <div id="iocExamItemsPreviewList" class="hidden ioc-pane-scroll space-y-2.5"></div>
 
-                  <!-- Mode 2: Original Uploaded PDF / Docx Preview + Links -->
-                  <div id="iocRawDocPreviewBox" class="hidden space-y-2.5">
+                  <!-- Single Master Booklet PDF Viewer -->
+                  <div id="iocRawDocPreviewBox" class="space-y-2">
                     <div id="iocRefDocsBox" class="space-y-1.5 text-xs"></div>
-                    <div id="iocRawDocIframeWrap" class="p-3 rounded-xl overflow-hidden" style="border-color: var(--gw-line); min-height: 520px; background: var(--gw-input-bg);"></div>
+                    <div id="iocRawDocIframeWrap" class="rounded-xl overflow-hidden border" style="border-color: var(--gw-line); min-height: 660px; background: var(--gw-input-bg);"></div>
                   </div>
                 </div>
               </div>

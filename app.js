@@ -8806,7 +8806,7 @@
     const round = (document.getElementById('iocRound') && document.getElementById('iocRound').value) || 'PRE';
     const subjectCode = (document.getElementById('iocSubject') && document.getElementById('iocSubject').value) || '61';
     if (STATE.iocShowTeacherKey === undefined) STATE.iocShowTeacherKey = true;
-    if (!STATE.iocRightViewMode) STATE.iocRightViewMode = 'ITEMS';
+    STATE.iocRightViewMode = 'DOC';
     if (!STATE.iocActiveItemNo) STATE.iocActiveItemNo = 1;
 
     if (listEl) {
@@ -8838,8 +8838,8 @@
       const noteEl = document.getElementById('iocSummaryNote');
       if (noteEl) noteEl.value = (res.myReview && res.myReview.summaryNote) || '';
       renderCommitteeIocPanel();
-      /* Load & parse actual .docx exam items in parallel for the Right Screen */
-      loadAndParseIocExamDocsPreview_(round, subjectCode, forceRefreshPreview);
+      /* Direct single-booklet PDF preview — no slow .docx Base64 extraction needed */
+      renderIocRightPreviewPanel();
     } catch (err) {
       showToast('เกิดข้อผิดพลาดในการโหลดข้อมูล IOC: ' + err.message, 'error');
       if (listEl) listEl.innerHTML = `<div class="text-xs py-4 text-center text-rose-500">${escHtml(err.message)}</div>`;
@@ -9061,6 +9061,23 @@
     }).join('');
   }
 
+  function pickSingleMasterIocDoc_(refs, round) {
+    const list = Array.isArray(refs) ? refs : [];
+    if (!list.length) return null;
+    const isMaster = d => String(d.submissionId || '').startsWith('SUB_MASTER_') || /ฉบับสมบูรณ์/.test(String(d.fileName || ''));
+    const isTeacher = d => String(d.targetAudience || '').toUpperCase() === 'TEACHER' || /ฉบับครู|มีเฉลย/.test(String(d.fileName || ''));
+    const normRound = String(round || 'PRE').toUpperCase() === 'POST' ? 'POST' : 'PRE';
+    const matchRound = d => !d.examRound || String(d.examRound).toUpperCase() === normRound;
+
+    return list.find(d => matchRound(d) && isMaster(d) && isTeacher(d) && d.pdfFileUrl)
+      || list.find(d => matchRound(d) && isMaster(d) && isTeacher(d))
+      || list.find(d => matchRound(d) && isMaster(d) && d.pdfFileUrl)
+      || list.find(d => matchRound(d) && isMaster(d))
+      || list.find(d => matchRound(d) && isTeacher(d) && d.pdfFileUrl)
+      || list.find(d => matchRound(d) && isTeacher(d))
+      || list[0];
+  }
+
   function renderIocRightPreviewPanel() {
     const data = STATE.iocCurrentData;
     const rightItemsEl = document.getElementById('iocExamItemsPreviewList');
@@ -9068,77 +9085,46 @@
     const refBox = document.getElementById('iocRefDocsBox');
     const iframeWrap = document.getElementById('iocRawDocIframeWrap');
     const badgeEl = document.getElementById('iocRightSourceBadge');
-    const btnModeItems = document.getElementById('btnIocRightModeItems');
-    const btnModeDoc = document.getElementById('btnIocRightModeDoc');
-    const btnShowKey = document.getElementById('btnToggleIocShowKey');
-    if (!data || !rightItemsEl) return;
+    if (!data) return;
 
-    const mode = STATE.iocRightViewMode === 'DOC' ? 'DOC' : 'ITEMS';
-    const showKey = STATE.iocShowTeacherKey !== false;
-
-    if (btnModeItems) {
-      btnModeItems.style.borderColor = mode === 'ITEMS' ? 'var(--gw-accent)' : 'var(--gw-line)';
-      btnModeItems.style.color = mode === 'ITEMS' ? 'var(--gw-accent)' : 'var(--gw-ink)';
-    }
-    if (btnModeDoc) {
-      btnModeDoc.style.borderColor = mode === 'DOC' ? 'var(--gw-accent)' : 'var(--gw-line)';
-      btnModeDoc.style.color = mode === 'DOC' ? 'var(--gw-accent)' : 'var(--gw-ink)';
-    }
-    if (btnShowKey) {
-      btnShowKey.textContent = showKey ? 'เฉลย: แสดง' : 'เฉลย: ซ่อน';
-      btnShowKey.classList.toggle('hidden', mode !== 'ITEMS');
-    }
-
-    rightItemsEl.classList.toggle('hidden', mode !== 'ITEMS');
-    if (rawDocBoxEl) rawDocBoxEl.classList.toggle('hidden', mode !== 'DOC');
+    if (rightItemsEl) rightItemsEl.classList.add('hidden');
+    if (rawDocBoxEl) rawDocBoxEl.classList.remove('hidden');
 
     const refs = data.refDocs || [];
-    const cacheKey = `${data.round}_${data.subjectCode}`;
-    const parsed = (STATE.iocPreviewCache && STATE.iocPreviewCache[cacheKey]) || null;
+    const roundLabel = String(data.round || 'PRE').toUpperCase() === 'POST' ? 'Post O-NET (หลังติว)' : 'Pre O-NET (ก่อนติว)';
+    const activeDoc = pickSingleMasterIocDoc_(refs, data.round);
 
     if (badgeEl) {
-      if (parsed && parsed.loading) {
-        badgeEl.textContent = 'กำลังแยกข้อสอบรายข้อ...';
-      } else if (parsed && parsed.realContentCount > 0) {
-        badgeEl.textContent = `ดึงโจทย์จริงแล้ว ${parsed.realContentCount} ข้อ`;
-      } else if (refs.length > 0) {
-        badgeEl.textContent = `แนบไฟล์แล้ว ${refs.length} ฉบับ`;
-      } else {
-        badgeEl.textContent = 'รออัปโหลดไฟล์ข้อสอบ';
-      }
+      badgeEl.textContent = activeDoc ? `เล่มฉบับสมบูรณ์ • ${roundLabel}` : 'รออัปโหลดไฟล์ข้อสอบ';
     }
 
-    /* Mode 2: Original PDF / Docx Embedded View */
     if (refBox) {
-      if (!refs.length) {
-        refBox.innerHTML = '<div class="rounded-lg border px-3 py-3 text-xs opacity-80" style="border-color:var(--gw-line);">ยังไม่มีไฟล์ต้นฉบับ PREPOST_EXAM อัปโหลดในรอบและรายวิชานี้ (กรรมการจัดทำข้อสอบสามารถส่งไฟล์ได้ที่เมนูย่อยที่ 1)</div>';
-        if (iframeWrap) iframeWrap.innerHTML = '<div class="p-8 text-center text-xs opacity-70">เมื่อมีการอัปโหลดไฟล์ PDF หรือ Word ของข้อสอบชุดนี้ หน้ากระดาษต้นฉบับจะแสดงที่นี่ทันที</div>';
+      if (!activeDoc) {
+        refBox.innerHTML = '<div class="rounded-lg border px-3 py-3 text-xs opacity-80" style="border-color:var(--gw-line);">ยังไม่มีเล่มข้อสอบฉบับสมบูรณ์ในรอบและรายวิชานี้</div>';
+        if (iframeWrap) iframeWrap.innerHTML = '<div class="p-8 text-center text-xs opacity-70">เมื่อมีการอัปโหลดเล่มข้อสอบฉบับสมบูรณ์ หน้ากระดาษจะแสดงที่นี่ทันที</div>';
       } else {
-        const selIdx = Math.min(Math.max(Number(STATE.iocSelectedRawDocIndex || 0), 0), refs.length - 1);
-        const activeDoc = refs[selIdx];
         const rawUrl = activeDoc.pdfFileUrl || activeDoc.driveFileUrl || '';
         const previewUrl = toDriveEmbedPreviewUrl_(rawUrl);
         refBox.innerHTML = `
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap gap-1.5">
-              ${refs.map((doc, idx) => {
-                const audLabel = doc.targetAudience === 'TEACHER' ? '📕 ฉบับครู' : '📘 ฉบับนักเรียน';
-                const isSel = idx === selIdx;
-                return `<button type="button" onclick="selectIocRawDocEmbed(${idx})" class="px-2.5 py-1 rounded-lg border text-xs font-bold transition" style="${isSel ? 'border-color:var(--gw-accent);background:var(--gw-accent-soft);color:var(--gw-accent);' : 'border-color:var(--gw-line);background:var(--gw-surface);'}">${audLabel}: ${escHtml(doc.fileName || doc.submissionId)}</button>`;
-              }).join('')}
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border" style="border-color:var(--gw-accent);background:var(--gw-accent-soft);">
+            <div class="min-w-0 flex items-center gap-2 text-xs font-bold" style="color:var(--gw-accent);">
+              <span>📕</span>
+              <span class="truncate">${escHtml(activeDoc.fileName || ('ข้อสอบฉบับสมบูรณ์ ' + roundLabel))}</span>
             </div>
-            ${rawUrl ? `<a href="${escHtml(rawUrl)}" target="_blank" rel="noopener" class="text-xs font-bold underline whitespace-nowrap" style="color:var(--gw-accent);">↗ เปิดหน้าต่างเต็ม</a>` : ''}
+            ${rawUrl ? `<a href="${escHtml(rawUrl)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap bg-white border transition" style="border-color:var(--gw-accent);color:var(--gw-accent);">↗ เปิดเต็มจอ</a>` : ''}
           </div>
         `;
         if (iframeWrap) {
           iframeWrap.innerHTML = previewUrl
-            ? `<iframe src="${escHtml(previewUrl)}" title="ตัวอย่างไฟล์ข้อสอบต้นฉบับ" class="w-full border-0" style="height:560px;"></iframe>`
+            ? `<iframe src="${escHtml(previewUrl)}" title="เล่มข้อสอบฉบับสมบูรณ์ ${escHtml(roundLabel)}" class="w-full border-0" style="height:660px;"></iframe>`
             : '<div class="p-6 text-center text-xs opacity-75">ไม่พบลิงก์แสดงตัวอย่างไฟล์</div>';
         }
       }
     }
+    return;
+  }
 
-    if (mode !== 'ITEMS') return;
+  function _legacyRenderIocRightItemsUnused_() {
 
     if (parsed && parsed.loading) {
       rightItemsEl.innerHTML = '<div class="text-xs py-8 text-center opacity-75">กำลังสกัดโจทย์ ตัวเลือก ภาพประกอบ และเฉลยรายข้อจากไฟล์ Word (.docx)...</div>';
