@@ -1534,6 +1534,258 @@
     }
   }
 
+  /* ========================================================================
+   * P.6 STUDENT PRACTICE STUDIO (4-SUBJECT PROGRESS, Q-MAP, DIAGRAMS, QUIZ)
+   * ======================================================================== */
+  .stu-subject-card {
+    text-align: left;
+    border: 1.5px solid var(--gw-line);
+    background: var(--gw-subcard-bg);
+    border-radius: 16px;
+    padding: 12px 14px;
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    cursor: pointer;
+    width: 100%;
+  }
+  .stu-subject-card:hover {
+    transform: translateY(-1px);
+    border-color: var(--gw-accent);
+    box-shadow: 0 8px 20px -12px var(--gw-shadow);
+  }
+  .stu-subject-card.is-active {
+    border-color: var(--gw-accent);
+    background: color-mix(in srgb, var(--gw-accent) 10%, var(--gw-surface));
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--gw-accent) 26%, transparent);
+  }
+  .stu-mini-bar {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--gw-line);
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .stu-mini-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--gw-accent);
+    transition: width 0.35s ease;
+  }
+  .stu-qmap-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-height: 112px;
+    overflow-y: auto;
+    padding-top: 4px;
+  }
+  .stu-qmap-dot {
+    min-width: 30px;
+    height: 28px;
+    padding: 0 6px;
+    border-radius: 8px;
+    border: 1px solid var(--gw-line);
+    background: var(--gw-surface);
+    color: var(--gw-ink);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+  .stu-qmap-dot:hover {
+    border-color: var(--gw-accent);
+  }
+  .stu-qmap-dot.is-done {
+    background: var(--gw-success-bg);
+    border-color: var(--gw-success-bd);
+    color: var(--gw-success-ink);
+  }
+  .stu-qmap-dot.is-quiz-wrong {
+    background: var(--gw-danger-bg);
+    border-color: var(--gw-danger-bd);
+    color: var(--gw-danger-ink);
+  }
+  .stu-qmap-dot.is-current {
+    background: var(--gw-accent);
+    border-color: var(--gw-accent);
+    color: #ffffff;
+    transform: scale(1.06);
+  }
+  .stu-choice-btn {
+    width: 100%;
+    min-height: 48px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    text-align: left;
+    padding: 10px 14px;
+    border-radius: 14px;
+    border: 1.5px solid var(--gw-line);
+    background: var(--gw-input-bg);
+    color: var(--gw-ink);
+    font-size: 0.84rem;
+    font-weight: 600;
+    line-height: 1.48;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+  .stu-choice-btn:hover:not(:disabled) {
+    border-color: var(--gw-accent);
+    background: var(--gw-hover);
+  }
+  .stu-choice-btn:focus-visible {
+    outline: 2px solid var(--gw-accent);
+    outline-offset: 2px;
+  }
+  .stu-choice-num {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--gw-accent-soft);
+    color: var(--gw-accent);
+    margin-top: 1px;
+  }
+  .stu-choice-btn.is-loading {
+    border-color: var(--gw-accent);
+    opacity: 0.8;
+  }
+  .stu-choice-btn.is-correct {
+    border-color: var(--gw-success-bd);
+    background: var(--gw-success-bg);
+    color: var(--gw-success-ink);
+  }
+  .stu-choice-btn.is-correct .stu-choice-num {
+    background: var(--gw-success-ink);
+    color: #ffffff;
+  }
+  .stu-choice-btn.is-wrong {
+    border-color: var(--gw-danger-bd);
+    background: var(--gw-danger-bg);
+    color: var(--gw-danger-ink);
+  }
+  .stu-choice-btn.is-wrong .stu-choice-num {
+    background: var(--gw-danger-ink);
+    color: #ffffff;
+  }
+  .stu-choice-btn.is-eliminated {
+    opacity: 0.52;
+    text-decoration: line-through;
+    background: var(--gw-warn-bg);
+    border-color: var(--gw-warn-bd);
+  }
+  .stu-fig-wrap {
+    background: #ffffff;
+    border: 1px solid var(--gw-line-strong);
+    border-radius: 14px;
+    padding: 10px;
+    text-align: center;
+    cursor: zoom-in;
+    transition: box-shadow 0.15s ease;
+  }
+  .stu-fig-wrap:hover {
+    box-shadow: 0 8px 22px -12px var(--gw-shadow);
+  }
+  .stu-fig-img {
+    max-width: 100%;
+    max-height: 360px;
+    width: auto;
+    height: auto;
+    margin: 0 auto;
+    display: block;
+    border-radius: 8px;
+    object-fit: contain;
+  }
+  .stu-rich-table-wrap {
+    overflow-x: auto;
+    border-radius: 12px;
+    border: 1px solid var(--gw-line-strong);
+    background: var(--gw-surface);
+  }
+  .stu-rich-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+  .stu-rich-table th {
+    background: var(--gw-accent-soft);
+    color: var(--gw-ink);
+    font-weight: 700;
+    padding: 7px 10px;
+    text-align: left;
+    border-bottom: 1.5px solid var(--gw-line-strong);
+    border-right: 1px solid var(--gw-line);
+  }
+  .stu-rich-table td {
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--gw-line);
+    border-right: 1px solid var(--gw-line);
+    vertical-align: top;
+  }
+  .stu-rich-table tr:last-child td {
+    border-bottom: none;
+  }
+  .stu-rich-table th:last-child,
+  .stu-rich-table td:last-child {
+    border-right: none;
+  }
+  .stu-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: rgba(15, 23, 42, 0.86);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+  .stu-lightbox-inner {
+    position: relative;
+    max-width: min(960px, 96vw);
+    max-height: 92vh;
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 12px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .stu-lightbox-inner img {
+    max-width: 100%;
+    max-height: calc(92vh - 76px);
+    object-fit: contain;
+    border-radius: 10px;
+  }
+  @keyframes stuPop {
+    0% { transform: scale(0.97); }
+    50% { transform: scale(1.02); }
+    100% { transform: scale(1); }
+  }
+  .stu-pop {
+    animation: stuPop 0.28s ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stu-pop,
+    .stu-subject-card,
+    .stu-qmap-dot,
+    .stu-choice-btn,
+    .stu-mini-bar > span {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
   @font-face {
     font-family: 'TH SarabunPSK';
     src: url('./fonts/THSarabun.ttf') format('truetype');
@@ -1737,7 +1989,7 @@
                ============================================================== -->
           <section id="panel_STUDENT" class="space-y-4">
             <!-- Glass Overview Bento Strip (Inspired by GlassWorkspace Overview) -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div id="studentHeroBento" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <!-- Left Hero Metric Card: Live 6-Unit Countdown -->
               <div class="lg:col-span-5 gw-panel gw-reveal flex flex-col justify-between">
                 <div>
@@ -1938,11 +2190,15 @@
 
             <!-- Student Dashboard (Shown after login) -->
             <div id="studentWorkspace" class="hidden space-y-4">
-              <div class="gw-panel gw-reveal">
-                <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-                  <div>
-                    <h3 id="stuWelcomeTitle" class="text-lg font-bold"></h3>
-                    <p class="text-xs" style="color: var(--gw-muted);">อ่านสรุปความรู้ตรงจุดออกสอบและฝึกทำโจทย์รายตัวชี้วัดให้ครบทั้ง 4 วิชา</p>
+              <div class="gw-panel gw-reveal space-y-3">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h3 id="stuWelcomeTitle" class="text-lg font-bold"></h3>
+                      <span id="stuRankBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold" style="background: var(--gw-accent-soft); color: var(--gw-accent);">🌱 นักสำรวจฝึกหัด</span>
+                      <span id="stuStreakBadge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-bold" style="background: var(--gw-warn-bg); color: var(--gw-warn-ink); border: 1px solid var(--gw-warn-bd);">🔥 ต่อเนื่อง 0 ข้อ</span>
+                    </div>
+                    <p class="text-xs" style="color: var(--gw-muted);">อ่านสรุปความรู้ตรงจุดออกสอบและฝึกทำโจทย์รายตัวชี้วัดให้ครบทั้ง 4 วิชา (คลิกการ์ดวิชาด้านล่างเพื่อเลือกฝึกวิชานั้นทันที)</p>
                   </div>
                   <div class="text-right">
                     <span id="stuProgressText" class="text-sm font-bold gw-tabular" style="color: var(--gw-accent);">ความก้าวหน้า 0%</span>
@@ -1952,50 +2208,129 @@
                   <div id="stuProgressBar" class="h-full gw-progress-fill rounded-full" style="width: 0%; background: var(--gw-accent);"></div>
                 </div>
 
-                <!-- Student Pre/Post Score Summary -->
-                <div id="stuExamHistoryBox" class="mt-4 grid grid-cols-1 sm:grid-cols-4 gap-3"></div>
+                <!-- 4-Subject Progress + Pre/Post Score Cards -->
+                <div id="stuExamHistoryBox" class="pt-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
               </div>
 
-              <!-- Student Materials Download Library (Student Edition ONLY) -->
+              <!-- Collapsible Student Materials Download Library (Student Edition ONLY) -->
               <div id="stuMaterialsPanel" class="gw-panel gw-reveal space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style="border-color: var(--gw-line);">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 class="text-base font-bold">คลังเอกสารสรุปความรู้ & แบบฝึกหัด (ฉบับนักเรียน — อนุมัติแล้ว)</h3>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h3 class="text-base font-bold">📚 คลังเอกสารสรุปความรู้ &amp; แบบฝึกหัด (ฉบับนักเรียน)</h3>
+                      <span id="stuMaterialsCountBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold" style="background: var(--gw-accent-soft); color: var(--gw-accent);">0 รายการ</span>
+                    </div>
                     <p class="text-xs" style="color: var(--gw-muted);">เฉพาะเอกสารฉบับนักเรียนและฉบับรวมเล่มสำหรับทบทวนด้วยตนเอง (ไม่แสดงฉบับครูหรือไฟล์ที่มีเฉลย)</p>
                   </div>
-                  <span class="px-2.5 py-1 rounded-full text-[11px] font-bold" style="background: var(--gw-accent-soft); color: var(--gw-accent);">ฉบับนักเรียนเท่านั้น</span>
+                  <button type="button" id="btnToggleStuMaterials" onclick="toggleStudentMaterialsPanel()" class="gw-btn-soft !py-1.5 !px-3 text-xs font-bold" aria-expanded="false">
+                    แสดงคลังเอกสาร ▾
+                  </button>
                 </div>
-                <div class="gw-segment" role="group" aria-label="กรองเอกสารฉบับนักเรียน">
-                  <button type="button" id="stuMatFilter_ALL" onclick="filterStudentMaterials('ALL')" class="is-active">ทุกวิชา</button>
-                  <button type="button" id="stuMatFilter_61" onclick="filterStudentMaterials('61')">ภาษาไทย</button>
-                  <button type="button" id="stuMatFilter_64" onclick="filterStudentMaterials('64')">คณิตศาสตร์</button>
-                  <button type="button" id="stuMatFilter_65" onclick="filterStudentMaterials('65')">วิทยาศาสตร์ฯ</button>
-                  <button type="button" id="stuMatFilter_63" onclick="filterStudentMaterials('63')">ภาษาอังกฤษ</button>
+                <div id="stuMaterialsBody" class="hidden space-y-3 pt-2 border-t" style="border-color: var(--gw-line);">
+                  <div class="gw-segment" role="group" aria-label="กรองเอกสารฉบับนักเรียน">
+                    <button type="button" id="stuMatFilter_ALL" onclick="filterStudentMaterials('ALL')" class="is-active">ทุกวิชา</button>
+                    <button type="button" id="stuMatFilter_61" onclick="filterStudentMaterials('61')">ภาษาไทย</button>
+                    <button type="button" id="stuMatFilter_64" onclick="filterStudentMaterials('64')">คณิตศาสตร์</button>
+                    <button type="button" id="stuMatFilter_65" onclick="filterStudentMaterials('65')">วิทยาศาสตร์ฯ</button>
+                    <button type="button" id="stuMatFilter_63" onclick="filterStudentMaterials('63')">ภาษาอังกฤษ</button>
+                  </div>
+                  <div id="stuMaterialsSummaryBar" class="text-xs font-bold" style="color: var(--gw-accent);"></div>
+                  <div class="gw-subcard space-y-1.5">
+                    <div class="text-xs font-bold" style="color: var(--gw-accent);">📄 กระดาษคำตอบ O-NET ป.6 (มาตรฐาน สทศ. พร้อมพิมพ์)</div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] font-bold">
+                      <a href="./answer_sheets/ONET_P6_61_Thai_AnswerSheet.pdf" target="_blank" rel="noopener" class="gw-btn-soft !py-1.5 !px-2.5 text-left justify-start">📘 ภาษาไทย (22 ข้อ)</a>
+                      <a href="./answer_sheets/ONET_P6_64_Math_AnswerSheet.pdf" target="_blank" rel="noopener" class="gw-btn-soft !py-1.5 !px-2.5 text-left justify-start">📐 คณิตศาสตร์ (15 ข้อ)</a>
+                      <a href="./answer_sheets/ONET_P6_65_Sci_AnswerSheet.pdf" target="_blank" rel="noopener" class="gw-btn-soft !py-1.5 !px-2.5 text-left justify-start">🔬 วิทยาศาสตร์ฯ (20 ข้อ)</a>
+                      <a href="./answer_sheets/ONET_P6_63_Eng_AnswerSheet.pdf" target="_blank" rel="noopener" class="gw-btn-soft !py-1.5 !px-2.5 text-left justify-start">🔤 ภาษาอังกฤษ (32 ข้อ)</a>
+                    </div>
+                  </div>
+                  <div id="stuMaterialsList" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"></div>
                 </div>
-                <div id="stuMaterialsSummaryBar" class="text-xs font-bold" style="color: var(--gw-accent);"></div>
-                <div id="stuMaterialsList" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"></div>
               </div>
 
-              <!-- Subject Filter & Practice Cards -->
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="gw-segment" role="group" aria-label="กรองรายวิชา">
-                  <button type="button" id="stuSubFilter_ALL" class="is-active" onclick="filterStudentPractice('ALL')">ครบทุกวิชา</button>
-                  <button type="button" id="stuSubFilter_61" onclick="filterStudentPractice('61')">ภาษาไทย (61)</button>
-                  <button type="button" id="stuSubFilter_64" onclick="filterStudentPractice('64')">คณิตศาสตร์ (64)</button>
-                  <button type="button" id="stuSubFilter_65" onclick="filterStudentPractice('65')">วิทยาศาสตร์ฯ (65)</button>
-                  <button type="button" id="stuSubFilter_63" onclick="filterStudentPractice('63')">ภาษาอังกฤษ (63)</button>
+              <!-- Smart Practice Control Bar -->
+              <div class="gw-panel !p-3.5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="gw-segment" role="group" aria-label="กรองรายวิชา">
+                    <button type="button" id="stuSubFilter_ALL" class="is-active" onclick="filterStudentPractice('ALL')">ทุกวิชา</button>
+                    <button type="button" id="stuSubFilter_61" onclick="filterStudentPractice('61')">ภาษาไทย</button>
+                    <button type="button" id="stuSubFilter_64" onclick="filterStudentPractice('64')">คณิตศาสตร์</button>
+                    <button type="button" id="stuSubFilter_65" onclick="filterStudentPractice('65')">วิทยาศาสตร์ฯ</button>
+                    <button type="button" id="stuSubFilter_63" onclick="filterStudentPractice('63')">ภาษาอังกฤษ</button>
+                  </div>
+                  <div class="gw-segment" role="group" aria-label="รูปแบบการฝึก">
+                    <button type="button" id="btnStuModeStep" class="is-active" onclick="setStudentPracticeMode('STEP')">🎯 ทีละข้อ</button>
+                    <button type="button" id="btnStuModeAll" onclick="setStudentPracticeMode('ALL')">📋 แสดงทั้งหมด</button>
+                    <button type="button" id="btnStuModeQuiz" onclick="setStudentPracticeMode('QUIZ')">⚡ ตะลุย 10 ข้อ</button>
+                  </div>
                 </div>
-                <div class="gw-segment" role="group" aria-label="รูปแบบการฝึก">
-                  <button type="button" id="btnStuModeAll" class="is-active" onclick="setStudentPracticeMode('ALL')">แสดงทุกข้อ</button>
-                  <button type="button" id="btnStuModeStep" onclick="setStudentPracticeMode('STEP')">โหมดทีละข้อ</button>
+
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs">
+                  <div class="sm:col-span-3">
+                    <select id="stuStrandFilter" aria-label="กรองตามสาระการเรียนรู้" onchange="onStudentStrandFilterChange()" class="gw-input !py-1.5 text-xs font-bold">
+                      <option value="ALL">ทุกสาระการเรียนรู้</option>
+                    </select>
+                  </div>
+                  <div class="sm:col-span-4">
+                    <select id="stuIndicatorFilter" aria-label="กรองตามตัวชี้วัด" onchange="onStudentIndicatorFilterChange()" class="gw-input !py-1.5 text-xs font-bold">
+                      <option value="ALL">ทุกตัวชี้วัด</option>
+                    </select>
+                  </div>
+                  <div class="sm:col-span-5 flex flex-wrap items-center justify-between sm:justify-end gap-2">
+                    <div class="gw-segment !p-0.5" role="group" aria-label="กรองสถานะการทำโจทย์">
+                      <button type="button" id="stuStatusFilter_ALL" class="is-active !py-1 !px-2.5 text-[11px]" onclick="filterStudentStatus('ALL')">ทั้งหมด</button>
+                      <button type="button" id="stuStatusFilter_TODO" class="!py-1 !px-2.5 text-[11px]" onclick="filterStudentStatus('TODO')">ยังไม่ผ่าน</button>
+                      <button type="button" id="stuStatusFilter_DONE" class="!py-1 !px-2.5 text-[11px]" onclick="filterStudentStatus('DONE')">ผ่านแล้ว</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-1 border-t" style="border-color: var(--gw-line);">
+                  <label class="inline-flex items-center gap-2 cursor-pointer select-none font-semibold" style="color: var(--gw-muted);">
+                    <input type="checkbox" id="chkStuHideSummaryFirst" onchange="toggleStuHideSummaryFirst()" class="w-4 h-4 rounded cursor-pointer" style="accent-color: var(--gw-accent);">
+                    <span>ซ่อนกล่อง "สรุปตรงจุดออกสอบ" ก่อนตอบ (ท้าทายตัวเองก่อนดูคำใบ้)</span>
+                  </label>
+                  <span id="stuFilteredCountText" class="font-bold gw-tabular" style="color: var(--gw-accent);"></span>
                 </div>
               </div>
-              <div id="stuStepperNav" class="hidden gw-panel !p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <button type="button" onclick="stepStudentPractice(-1)" class="gw-btn-soft !py-1.5 !px-3">← ข้อก่อนหน้า</button>
-                <span id="stuStepperStatus" class="font-bold gw-tabular" style="color: var(--gw-accent);">ข้อ 1 / 1</span>
-                <button type="button" onclick="stepStudentPractice(1)" class="gw-btn-primary !py-1.5 !px-3">ข้อถัดไป →</button>
+
+              <!-- Quiz Challenge Active Header -->
+              <div id="stuQuizBar" class="hidden gw-panel !p-3.5 border-2" style="border-color: var(--gw-accent);">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-full font-bold" style="background: var(--gw-accent); color: #ffffff;">⚡ โหมดตะลุยโจทย์ 10 ข้อ</span>
+                    <span id="stuQuizProgressLabel" class="font-bold gw-tabular">ข้อที่ 1 / 10</span>
+                    <span id="stuQuizScoreLabel" class="px-2 py-0.5 rounded-md font-bold gw-tabular" style="background: var(--gw-success-bg); color: var(--gw-success-ink);">ถูก 0 ข้อ</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span id="stuQuizTimerLabel" class="px-2.5 py-1 rounded-lg font-bold gw-tabular" style="background: var(--gw-accent-soft); color: var(--gw-accent);">⏱ 00:00</span>
+                    <button type="button" onclick="exitStudentQuizChallenge()" class="gw-btn-soft !py-1 !px-2.5 text-[11px] font-bold">ออกจากโหมดตะลุย</button>
+                  </div>
+                </div>
               </div>
-              <div id="stuPracticeContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+              <!-- Quiz Challenge Summary Card -->
+              <div id="stuQuizSummary" class="hidden gw-panel space-y-4"></div>
+
+              <!-- Focus Stepper Navigation + Clickable Question Map -->
+              <div id="stuStepperNav" class="hidden gw-panel !p-3.5 space-y-2.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <button type="button" id="btnStuStepPrev" onclick="stepStudentPractice(-1)" class="gw-btn-soft !py-1.5 !px-3.5 font-bold">← ข้อก่อนหน้า</button>
+                  <span id="stuStepperStatus" class="font-bold gw-tabular text-sm" style="color: var(--gw-accent);">ข้อที่ 1 / 1</span>
+                  <button type="button" id="btnStuStepNext" onclick="stepStudentPractice(1)" class="gw-btn-primary !py-1.5 !px-3.5 font-bold">ข้อถัดไป →</button>
+                </div>
+                <div id="stuQuestionMap" class="stu-qmap-wrap" role="navigation" aria-label="แผนผังเลขข้อ"></div>
+              </div>
+
+              <!-- Practice Cards Container -->
+              <div id="stuPracticeContainer" class="space-y-4"></div>
+
+              <!-- Pagination Bar for Browse All Mode -->
+              <div id="stuBrowseMoreWrap" class="hidden text-center pt-1">
+                <button type="button" id="btnStuBrowseMore" onclick="loadMoreStudentPracticeCards()" class="gw-btn-soft !px-6 !py-2.5 text-xs font-bold">
+                  แสดงโจทย์เพิ่มอีก 20 ข้อ ▾
+                </button>
+              </div>
             </div>
           </section>
 
@@ -2839,6 +3174,10 @@
                     <label for="pbExplanation" class="gw-label">คำอธิบายเฉลยละเอียด</label>
                     <textarea id="pbExplanation" rows="2" placeholder="อธิบายวิธีคิดเมื่อนักเรียนตอบเสร็จ…" class="gw-input text-xs"></textarea>
                   </div>
+                </div>
+                <div>
+                  <label for="pbImageUrl" class="gw-label">ลิงก์รูปภาพประกอบโจทย์ (ถ้ามี เช่น ./practice_assets/...)</label>
+                  <input type="text" id="pbImageUrl" placeholder="เว้นว่างได้ หรือระบุ ./practice_assets/64_PRC64034.png" class="gw-input text-xs">
                 </div>
                 <button type="button" id="btnPbSave" onclick="savePracticeBankItem()" class="gw-btn-primary w-full py-2.5 text-xs">
                   <i data-lucide="save" aria-hidden="true" class="w-4 h-4"></i>
@@ -3896,6 +4235,17 @@
       </div>
     </div>
 
+    <!-- Diagram Lightbox Overlay -->
+    <div id="stuImageLightbox" class="stu-lightbox hidden" role="dialog" aria-modal="true" aria-label="ขยายรูปภาพประกอบโจทย์" onclick="if(event.target===this) closeStuImageLightbox()">
+      <div class="stu-lightbox-inner">
+        <div class="flex items-center justify-between gap-2 px-1">
+          <span id="stuLightboxCaption" class="text-xs font-bold text-slate-700 truncate">รูปภาพประกอบโจทย์</span>
+          <button type="button" onclick="closeStuImageLightbox()" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer" aria-label="ปิดภาพขยาย">✕ ปิด</button>
+        </div>
+        <img id="stuLightboxImg" src="" alt="ภาพประกอบโจทย์ขยายใหญ่">
+      </div>
+    </div>
+
     <!-- Floating Toast Alert -->
     <div id="statusToast" class="gw-toast hidden" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
@@ -3906,6 +4256,6 @@
   </div>
 
     <script>window.ONET_GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwG-eaNeRsZ9wmCWvcGfKNpzxHgUFJPckdbfNL3b7MamTFjrWexwkCFYR_ApLfqGtQG/exec';</script>
-  <script src="./app.js?v=20261117_1795069101"></script>
+  <script src="./app.js?v=20261201_practice2"></script>
 </body>
 </html>

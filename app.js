@@ -44,10 +44,19 @@
     practiceBankItems: [],
     instructorPracticeCache: null,
     lastAnalyticsPayload: null,
-    studentPracticeMode: 'ALL',
-    studentStepIdx: 0,
+    practiceMode: 'STEP',
+    practiceStepIndex: 0,
     studentSubFilter: 'ALL',
+    stuStrandFilter: 'ALL',
+    stuIndicatorFilter: 'ALL',
+    stuStatusFilter: 'ALL',
+    stuBrowseLimit: 20,
+    stuHideSummaryFirst: false,
+    stuMaterialsExpanded: false,
+    stuStreak: 0,
     practiceAttempts: {},
+    practiceCardState: {},
+    quizSession: null,
     cachedSubmissions: [],
     adminData: null,
     iocCurrentData: null,
@@ -6036,9 +6045,26 @@
     if (authToken) STATE.authToken = authToken;
     STATE.currentStudent = student;
     if (!STATE.practiceAttempts) STATE.practiceAttempts = {};
+    if (!STATE.practiceCardState) STATE.practiceCardState = {};
+    STATE.practiceMode = 'STEP';
+    STATE.practiceStepIndex = 0;
+    STATE.stuStrandFilter = 'ALL';
+    STATE.stuIndicatorFilter = 'ALL';
+    STATE.stuStatusFilter = 'ALL';
+    STATE.stuBrowseLimit = 20;
+    STATE.stuStreak = 0;
+    stopStudentQuizTimer_();
+    STATE.quizSession = null;
+    try {
+      STATE.stuHideSummaryFirst = localStorage.getItem('SRISAOWAPHAK69_HIDE_HINT') === '1';
+      const chkHint = document.getElementById('chkStuHideSummaryFirst');
+      if (chkHint) chkHint.checked = STATE.stuHideSummaryFirst;
+    } catch (_) {}
     document.getElementById('currentUserBadge').textContent = `นักเรียน: ${student.fullName}`;
     document.getElementById('currentUserBadge').classList.remove('hidden');
     document.getElementById('btnLogout').classList.remove('hidden');
+    const heroBento = document.getElementById('studentHeroBento');
+    if (heroBento) heroBento.classList.add('hidden');
     document.getElementById('studentLoginCard').classList.add('hidden');
     document.getElementById('studentWorkspace').classList.remove('hidden');
     document.getElementById('stuWelcomeTitle').textContent = `สวัสดี ${student.fullName} (${formatDisplayClass_(student.room)})`;
@@ -6109,6 +6135,7 @@
         toggleGlassPanel(false);
         toggleNotificationsPanel(false);
         closeCustomModal();
+        closeStuImageLightbox();
         const iocOverlay = document.getElementById('iocA4PreviewOverlay');
         if (iocOverlay) iocOverlay.remove();
       }
@@ -6387,10 +6414,15 @@
   }
 
   function logoutAll() {
+    stopStudentQuizTimer_();
+    STATE.quizSession = null;
     STATE.currentStudent = null;
     STATE.currentTeacher = null;
     STATE.authToken = '';
     STATE.gradingDirty = false;
+    STATE.practiceAttempts = {};
+    STATE.practiceCardState = {};
+    STATE.stuStreak = 0;
     persistActiveSession(null);
     ['stuPasswordInput', 'stuPasswordConfirm', 'commLoginPass', 'instLoginPass', 'acadLoginPass', 'adminLoginPass'].forEach(id => {
       const el = document.getElementById(id);
@@ -6398,6 +6430,8 @@
     });
     document.getElementById('currentUserBadge').classList.add('hidden');
     document.getElementById('btnLogout').classList.add('hidden');
+    const heroBento = document.getElementById('studentHeroBento');
+    if (heroBento) heroBento.classList.remove('hidden');
     document.getElementById('studentLoginCard').classList.remove('hidden');
     document.getElementById('studentWorkspace').classList.add('hidden');
     prefillAllRoleLogins();
@@ -6708,6 +6742,96 @@
     });
   }
 
+  const GITHUB_PAGES_ORIGIN = 'https://keardtisakkaruna.github.io/onet-srisaowaphak';
+
+  function resolvePracticeAssetUrl_(rawUrl) {
+    const s = String(rawUrl || '').trim();
+    if (!s) return '';
+    if (/^https?:\/\//i.test(s) || s.startsWith('data:')) return s;
+    const clean = s.replace(/^\.\//, '');
+    if (typeof window !== 'undefined' && window.location && /script\.google\.com|googleusercontent\.com/i.test(window.location.hostname || '')) {
+      return `${GITHUB_PAGES_ORIGIN}/${clean}`;
+    }
+    return `./${clean}`;
+  }
+
+  function parseRichContent_(rawJson) {
+    if (!rawJson) return {};
+    if (typeof rawJson === 'object') return rawJson;
+    try {
+      const parsed = JSON.parse(String(rawJson));
+      return (parsed && typeof parsed === 'object') ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function formatMultilineEsc_(str) {
+    return escHtml(String(str || '').trim()).replace(/\r?\n/g, '<br>');
+  }
+
+  function renderRichTableHtml_(tbl) {
+    if (!tbl || !Array.isArray(tbl.headers) || !Array.isArray(tbl.rows)) return '';
+    return `
+      <div class="stu-rich-table-wrap">
+        <table class="stu-rich-table">
+          <thead>
+            <tr>${tbl.headers.map(h => `<th>${formatMultilineEsc_(h)}</th>`).join('')}</tr>
+          </thead>
+          <tbody>
+            ${tbl.rows.map(row => `<tr>${(Array.isArray(row) ? row : []).map(cell => `<td>${formatMultilineEsc_(cell)}</td>`).join('')}</tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  function renderItemMediaHtml_(it) {
+    const urls = String(it.imageUrl || '').split('|').map(x => x.trim()).filter(Boolean);
+    const rich = parseRichContent_(it.richContentJson);
+    const parts = [];
+    urls.forEach((rawU, i) => {
+      const src = resolvePracticeAssetUrl_(rawU);
+      const cap = `${SUBJECT_NAMES[it.subjectCode] || it.subjectCode} • ${it.indicatorCode || ''}${urls.length > 1 ? ` (ภาพ ${i + 1})` : ''}`;
+      parts.push(`
+        <div class="stu-fig-wrap" role="button" tabindex="0" aria-label="คลิกเพื่อขยายรูปภาพประกอบโจทย์"
+             onclick="openStuImageLightbox('${escHtml(src)}', '${escHtml(cap)}')"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openStuImageLightbox('${escHtml(src)}', '${escHtml(cap)}');}">
+          <img src="${escHtml(src)}" alt="รูปประกอบโจทย์ ${escHtml(it.indicatorCode || '')}" class="stu-fig-img" loading="lazy">
+          <div class="text-[11px] font-semibold mt-1.5" style="color: #475569;">🔍 แตะหรือคลิกที่ภาพเพื่อขยายดูรายละเอียด</div>
+        </div>`);
+    });
+    if (rich.table) {
+      parts.push(renderRichTableHtml_(rich.table));
+    }
+    return parts.join('');
+  }
+
+  function openStuImageLightbox(src, caption) {
+    const lb = document.getElementById('stuImageLightbox');
+    const img = document.getElementById('stuLightboxImg');
+    const cap = document.getElementById('stuLightboxCaption');
+    if (!lb || !img) return;
+    img.src = src;
+    if (cap) cap.textContent = caption || 'รูปภาพประกอบโจทย์';
+    lb.classList.remove('hidden');
+  }
+
+  function closeStuImageLightbox() {
+    const lb = document.getElementById('stuImageLightbox');
+    if (lb) lb.classList.add('hidden');
+  }
+
+  function toggleStudentMaterialsPanel(forceState) {
+    STATE.stuMaterialsExpanded = typeof forceState === 'boolean' ? forceState : !STATE.stuMaterialsExpanded;
+    const body = document.getElementById('stuMaterialsBody');
+    const btn = document.getElementById('btnToggleStuMaterials');
+    if (body) body.classList.toggle('hidden', !STATE.stuMaterialsExpanded);
+    if (btn) {
+      btn.setAttribute('aria-expanded', STATE.stuMaterialsExpanded ? 'true' : 'false');
+      btn.textContent = STATE.stuMaterialsExpanded ? 'ซ่อนคลังเอกสาร ▴' : 'แสดงคลังเอกสาร ▾';
+    }
+  }
+
   async function refreshStudentWorkspace(subjectFilter = 'ALL', preloadedData = null) {
     const data = (preloadedData && preloadedData.ok)
       ? preloadedData
@@ -6717,7 +6841,11 @@
           schoolId: STATE.currentStudent.schoolId
         });
     STATE.studentPortalData = data;
+    const hasPractice = Array.isArray(data && data.practiceItems) && data.practiceItems.length > 0;
+    toggleStudentMaterialsPanel(!hasPractice);
     renderStudentMaterialsPanel(STATE.stuMatFilter || subjectFilter || 'ALL');
+    populateStudentSubFilters();
+    syncStudentModeButtons_();
     renderStudentPracticeCards(subjectFilter);
   }
 
@@ -6733,12 +6861,14 @@
   function renderStudentMaterialsPanel(subCode = 'ALL') {
     const listEl = document.getElementById('stuMaterialsList');
     const summaryEl = document.getElementById('stuMaterialsSummaryBar');
+    const countBadge = document.getElementById('stuMaterialsCountBadge');
     if (!listEl || !summaryEl) return;
     const data = STATE.studentPortalData || {};
     const allMats = (data.studentMaterials || []).map(normalizeSubMetaClient_).sort((a, b) => {
       const rank = (x) => (x.docCategory === 'MERGED_BOOK' ? 0 : (x.docCategory === 'PREPOST_EXAM' ? 1 : 2));
       return rank(a) - rank(b) || Number(a.strandNo || 99) - Number(b.strandNo || 99);
     });
+    if (countBadge) countBadge.textContent = `${allMats.length} รายการ`;
     const visible = subCode === 'ALL' ? allMats : allMats.filter(m => String(m.subjectCode) === String(subCode));
     summaryEl.textContent = allMats.length
       ? `มีเอกสารฉบับนักเรียนพร้อมดาวน์โหลดทั้งหมด ${allMats.length} รายการ (แสดง ${visible.length} รายการ)`
@@ -6763,164 +6893,690 @@
     `).join('');
   }
 
+  function syncStudentModeButtons_() {
+    const mode = STATE.practiceMode || 'STEP';
+    const btnStep = document.getElementById('btnStuModeStep');
+    const btnAll = document.getElementById('btnStuModeAll');
+    const btnQuiz = document.getElementById('btnStuModeQuiz');
+    if (btnStep) btnStep.classList.toggle('is-active', mode === 'STEP');
+    if (btnAll) btnAll.classList.toggle('is-active', mode === 'ALL');
+    if (btnQuiz) btnQuiz.classList.toggle('is-active', mode === 'QUIZ');
+  }
+
+  function populateStudentSubFilters() {
+    const items = (STATE.studentPortalData && STATE.studentPortalData.practiceItems) || [];
+    const subKey = STATE.studentSubFilter || 'ALL';
+    const strandSel = document.getElementById('stuStrandFilter');
+    const indSel = document.getElementById('stuIndicatorFilter');
+    if (!strandSel || !indSel) return;
+
+    const subItems = subKey === 'ALL' ? items : items.filter(x => String(x.subjectCode) === String(subKey));
+    const strands = Array.from(new Set(subItems.map(x => String(x.strandNo || '1')))).sort((a, b) => Number(a) - Number(b));
+    if (STATE.stuStrandFilter !== 'ALL' && !strands.includes(STATE.stuStrandFilter)) {
+      STATE.stuStrandFilter = 'ALL';
+    }
+    strandSel.innerHTML = '<option value="ALL">ทุกสาระการเรียนรู้ (' + strands.length + ' สาระ)</option>' +
+      strands.map(st => `<option value="${escHtml(st)}">สาระที่ ${escHtml(st)}</option>`).join('');
+    strandSel.value = STATE.stuStrandFilter;
+
+    const strandItems = STATE.stuStrandFilter === 'ALL'
+      ? subItems
+      : subItems.filter(x => String(x.strandNo) === String(STATE.stuStrandFilter));
+    const inds = Array.from(new Set(strandItems.map(x => String(x.indicatorCode || '').trim()).filter(Boolean)));
+    if (STATE.stuIndicatorFilter !== 'ALL' && !inds.includes(STATE.stuIndicatorFilter)) {
+      STATE.stuIndicatorFilter = 'ALL';
+    }
+    indSel.innerHTML = '<option value="ALL">ทุกตัวชี้วัด (' + inds.length + ' ตัวชี้วัด)</option>' +
+      inds.map(ind => `<option value="${escHtml(ind)}">${escHtml(ind)}</option>`).join('');
+    indSel.value = STATE.stuIndicatorFilter;
+  }
+
+  function getFilteredStudentPracticeItems_() {
+    const data = STATE.studentPortalData || {};
+    const items = data.practiceItems || [];
+    const doneSet = new Set(data.completedItemIds || []);
+    const subKey = STATE.studentSubFilter || 'ALL';
+    const strandKey = STATE.stuStrandFilter || 'ALL';
+    const indKey = STATE.stuIndicatorFilter || 'ALL';
+    const statusKey = STATE.stuStatusFilter || 'ALL';
+
+    return items.filter(it => {
+      if (subKey !== 'ALL' && String(it.subjectCode) !== String(subKey)) return false;
+      if (strandKey !== 'ALL' && String(it.strandNo) !== String(strandKey)) return false;
+      if (indKey !== 'ALL' && String(it.indicatorCode || '').trim() !== String(indKey)) return false;
+      if (statusKey === 'DONE' && !doneSet.has(it.itemId)) return false;
+      if (statusKey === 'TODO' && doneSet.has(it.itemId)) return false;
+      return true;
+    });
+  }
+
   function filterStudentPractice(subCode) {
-    STATE.studentSubFilter = subCode;
+    STATE.studentSubFilter = subCode || 'ALL';
+    STATE.stuStrandFilter = 'ALL';
+    STATE.stuIndicatorFilter = 'ALL';
     STATE.practiceStepIndex = 0;
+    STATE.stuBrowseLimit = 20;
+    if (STATE.practiceMode === 'QUIZ') {
+      exitStudentQuizChallenge(true);
+    }
     ['ALL', '61', '64', '65', '63'].forEach(k => {
       const btn = document.getElementById('stuSubFilter_' + k);
-      if (btn) btn.classList.toggle('is-active', k === subCode);
+      if (btn) btn.classList.toggle('is-active', k === STATE.studentSubFilter);
     });
-    renderStudentPracticeCards(subCode);
+    populateStudentSubFilters();
+    renderStudentPracticeCards(STATE.studentSubFilter);
+  }
+
+  function onStudentStrandFilterChange() {
+    const el = document.getElementById('stuStrandFilter');
+    STATE.stuStrandFilter = el ? el.value : 'ALL';
+    STATE.stuIndicatorFilter = 'ALL';
+    STATE.practiceStepIndex = 0;
+    STATE.stuBrowseLimit = 20;
+    populateStudentSubFilters();
+    renderStudentPracticeCards(STATE.studentSubFilter);
+  }
+
+  function onStudentIndicatorFilterChange() {
+    const el = document.getElementById('stuIndicatorFilter');
+    STATE.stuIndicatorFilter = el ? el.value : 'ALL';
+    STATE.practiceStepIndex = 0;
+    STATE.stuBrowseLimit = 20;
+    renderStudentPracticeCards(STATE.studentSubFilter);
+  }
+
+  function filterStudentStatus(statusKey) {
+    STATE.stuStatusFilter = statusKey || 'ALL';
+    STATE.practiceStepIndex = 0;
+    STATE.stuBrowseLimit = 20;
+    ['ALL', 'TODO', 'DONE'].forEach(k => {
+      const btn = document.getElementById('stuStatusFilter_' + k);
+      if (btn) btn.classList.toggle('is-active', k === STATE.stuStatusFilter);
+    });
+    renderStudentPracticeCards(STATE.studentSubFilter);
+  }
+
+  function toggleStuHideSummaryFirst() {
+    const chk = document.getElementById('chkStuHideSummaryFirst');
+    STATE.stuHideSummaryFirst = Boolean(chk && chk.checked);
+    try { localStorage.setItem('SRISAOWAPHAK69_HIDE_HINT', STATE.stuHideSummaryFirst ? '1' : '0'); } catch (_) {}
+    renderStudentPracticeCards(STATE.studentSubFilter);
   }
 
   function setStudentPracticeMode(mode) {
-    STATE.practiceMode = mode === 'STEP' ? 'STEP' : 'ALL';
+    if (mode === 'QUIZ') {
+      startStudentQuizChallenge();
+      return;
+    }
+    stopStudentQuizTimer_();
+    STATE.quizSession = null;
+    STATE.practiceMode = mode === 'ALL' ? 'ALL' : 'STEP';
     STATE.practiceStepIndex = 0;
-    const btnAll = document.getElementById('btnStuModeAll');
-    const btnStep = document.getElementById('btnStuModeStep');
-    if (btnAll) btnAll.classList.toggle('is-active', STATE.practiceMode === 'ALL');
-    if (btnStep) btnStep.classList.toggle('is-active', STATE.practiceMode === 'STEP');
+    STATE.stuBrowseLimit = 20;
+    syncStudentModeButtons_();
+    renderStudentPracticeCards(STATE.studentSubFilter || 'ALL');
+  }
+
+  function jumpStudentPracticeTo(idx) {
+    if (STATE.practiceMode === 'QUIZ' && STATE.quizSession) {
+      STATE.quizSession.index = Math.max(0, Math.min(STATE.quizSession.items.length - 1, Number(idx || 0)));
+      renderStudentPracticeCards(STATE.studentSubFilter || 'ALL');
+      return;
+    }
+    const filtered = getFilteredStudentPracticeItems_();
+    if (!filtered.length) return;
+    STATE.practiceStepIndex = Math.max(0, Math.min(filtered.length - 1, Number(idx || 0)));
     renderStudentPracticeCards(STATE.studentSubFilter || 'ALL');
   }
 
   function stepStudentPractice(delta) {
-    const data = STATE.studentPortalData;
-    if (!data) return;
-    const subFilter = STATE.studentSubFilter || 'ALL';
-    const items = data.practiceItems || [];
-    const filtered = subFilter === 'ALL' ? items : items.filter(x => x.subjectCode === subFilter);
+    if (STATE.practiceMode === 'QUIZ' && STATE.quizSession) {
+      const nextQ = STATE.quizSession.index + Number(delta || 0);
+      if (nextQ >= STATE.quizSession.items.length) {
+        finishStudentQuizChallenge();
+        return;
+      }
+      STATE.quizSession.index = Math.max(0, nextQ);
+      renderStudentPracticeCards(STATE.studentSubFilter || 'ALL');
+      return;
+    }
+    const filtered = getFilteredStudentPracticeItems_();
     if (!filtered.length) return;
     const nextIdx = (STATE.practiceStepIndex || 0) + Number(delta || 0);
     STATE.practiceStepIndex = Math.max(0, Math.min(filtered.length - 1, nextIdx));
-    renderStudentPracticeCards(subFilter);
+    renderStudentPracticeCards(STATE.studentSubFilter || 'ALL');
+  }
+
+  function loadMoreStudentPracticeCards() {
+    STATE.stuBrowseLimit = (STATE.stuBrowseLimit || 20) + 20;
+    renderStudentPracticeCards(STATE.studentSubFilter || 'ALL');
+  }
+
+  function stopStudentQuizTimer_() {
+    if (STATE.quizSession && STATE.quizSession.timerId) {
+      clearInterval(STATE.quizSession.timerId);
+      STATE.quizSession.timerId = null;
+    }
+  }
+
+  function formatQuizDuration_(sec) {
+    const s = Math.max(0, Number(sec || 0));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function shuffleArray_(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function startStudentQuizChallenge() {
+    const data = STATE.studentPortalData || {};
+    const doneSet = new Set(data.completedItemIds || []);
+    // Build pool from current subject/strand/indicator (ignore DONE filter so quiz always has enough items)
+    const allItems = data.practiceItems || [];
+    const subKey = STATE.studentSubFilter || 'ALL';
+    const strandKey = STATE.stuStrandFilter || 'ALL';
+    const indKey = STATE.stuIndicatorFilter || 'ALL';
+    const pool = allItems.filter(it => {
+      if (subKey !== 'ALL' && String(it.subjectCode) !== String(subKey)) return false;
+      if (strandKey !== 'ALL' && String(it.strandNo) !== String(strandKey)) return false;
+      if (indKey !== 'ALL' && String(it.indicatorCode || '').trim() !== String(indKey)) return false;
+      return true;
+    });
+    if (!pool.length) {
+      showToast('ยังไม่มีโจทย์ในหมวดที่เลือกสำหรับโหมดตะลุยครับ', 'info');
+      return;
+    }
+
+    const todoPool = shuffleArray_(pool.filter(x => !doneSet.has(x.itemId)));
+    const donePool = shuffleArray_(pool.filter(x => doneSet.has(x.itemId)));
+    const picked = todoPool.concat(donePool).slice(0, Math.min(10, pool.length));
+
+    stopStudentQuizTimer_();
+    // Clear card UI state for the picked quiz items so student starts fresh
+    if (!STATE.practiceCardState) STATE.practiceCardState = {};
+    picked.forEach(it => { delete STATE.practiceCardState[it.itemId]; });
+
+    STATE.practiceMode = 'QUIZ';
+    STATE.quizSession = {
+      items: picked,
+      index: 0,
+      results: {}, // itemId -> { selectedChoice, isCorrect, correctChoice, explanation }
+      elapsedSec: 0,
+      finished: false,
+      timerId: null
+    };
+    STATE.quizSession.timerId = setInterval(() => {
+      if (!STATE.quizSession || STATE.quizSession.finished) return;
+      STATE.quizSession.elapsedSec++;
+      const lbl = document.getElementById('stuQuizTimerLabel');
+      if (lbl) lbl.textContent = `⏱ ${formatQuizDuration_(STATE.quizSession.elapsedSec)}`;
+    }, 1000);
+
+    syncStudentModeButtons_();
+    renderStudentPracticeCards(STATE.studentSubFilter || 'ALL');
+  }
+
+  function finishStudentQuizChallenge() {
+    if (!STATE.quizSession) return;
+    STATE.quizSession.finished = true;
+    stopStudentQuizTimer_();
+    renderStudentPracticeCards(STATE.studentSubFilter || 'ALL');
+  }
+
+  function exitStudentQuizChallenge(silent = false) {
+    stopStudentQuizTimer_();
+    STATE.quizSession = null;
+    STATE.practiceMode = 'STEP';
+    STATE.practiceStepIndex = 0;
+    syncStudentModeButtons_();
+    if (!silent) renderStudentPracticeCards(STATE.studentSubFilter || 'ALL');
+  }
+
+  function getStudentRankInfo_(pct) {
+    if (pct >= 90) return '🏆 แชมป์ O-NET ศรีเสาวภาค';
+    if (pct >= 65) return '🌟 นักติวมือโปร';
+    if (pct >= 30) return '⭐ นักฝึกฝีมือดี';
+    return '🌱 นักสำรวจฝึกหัด';
+  }
+
+  function updateStudentSummaryHeader_() {
+    const data = STATE.studentPortalData;
+    if (!data) return;
+    const items = data.practiceItems || [];
+    const doneSet = new Set(data.completedItemIds || []);
+    const pct = items.length ? Math.round((doneSet.size / items.length) * 100) : 0;
+
+    const progText = document.getElementById('stuProgressText');
+    const progBar = document.getElementById('stuProgressBar');
+    const rankEl = document.getElementById('stuRankBadge');
+    const streakEl = document.getElementById('stuStreakBadge');
+
+    if (progText) progText.textContent = `ความก้าวหน้า ${pct}% (${doneSet.size}/${items.length} ข้อ)`;
+    if (progBar) progBar.style.width = `${pct}%`;
+    if (rankEl) rankEl.textContent = getStudentRankInfo_(pct);
+    if (streakEl) {
+      const s = STATE.stuStreak || 0;
+      streakEl.classList.toggle('hidden', s < 2);
+      if (s >= 2) streakEl.textContent = `🔥 ตอบถูกต่อเนื่อง ${s} ข้อ`;
+    }
+
+    // Update live counts and active state on subject tabs
+    const curSub = STATE.studentSubFilter || 'ALL';
+    const subNamesShort = { ALL: 'ทุกวิชา', '61': 'ภาษาไทย', '64': 'คณิตศาสตร์', '65': 'วิทยาศาสตร์ฯ', '63': 'ภาษาอังกฤษ' };
+    ['ALL', '61', '64', '65', '63'].forEach(code => {
+      const btn = document.getElementById('stuSubFilter_' + code);
+      if (!btn) return;
+      const cnt = code === 'ALL' ? items.length : items.filter(x => String(x.subjectCode) === code).length;
+      btn.textContent = `${subNamesShort[code]} (${cnt})`;
+      btn.classList.toggle('is-active', code === curSub);
+    });
+
+    // Update 4-Subject Progress + Pre/Post Cards
+    const histBox = document.getElementById('stuExamHistoryBox');
+    if (histBox) {
+      const subIcons = { '61': '📘', '64': '📐', '65': '🔬', '63': '🔤' };
+      const curSub = STATE.studentSubFilter || 'ALL';
+      histBox.innerHTML = ['61', '64', '65', '63'].map(code => {
+        const subItems = items.filter(x => String(x.subjectCode) === code);
+        const subDone = subItems.filter(x => doneSet.has(x.itemId)).length;
+        const subPct = subItems.length ? Math.round((subDone / subItems.length) * 100) : 0;
+        const pre = (data.examHistory || []).find(r => r.subjectCode === code && r.round === 'PRE');
+        const post = (data.examHistory || []).find(r => r.subjectCode === code && r.round === 'POST');
+        const isSel = curSub === code;
+        return `<button type="button" onclick="filterStudentPractice('${code}')" class="stu-subject-card${isSel ? ' is-active' : ''}">
+          <div class="flex items-center justify-between gap-1 text-xs font-bold">
+            <span>${subIcons[code]} ${escHtml(SUBJECT_NAMES[code])}</span>
+            <span class="gw-tabular" style="color: var(--gw-accent);">${subPct}%</span>
+          </div>
+          <div class="stu-mini-bar"><span style="width: ${subPct}%;"></span></div>
+          <div class="flex items-center justify-between gap-1 mt-2 text-[11px] gw-tabular" style="color: var(--gw-muted);">
+            <span>ผ่าน ${subDone}/${subItems.length} ข้อ</span>
+            <span>Pre: <b>${pre ? pre.totalScore : '-'}</b> | Post: <b style="color: var(--gw-accent);">${post ? post.totalScore : '-'}</b></span>
+          </div>
+        </button>`;
+      }).join('');
+    }
+  }
+
+  function toggleCardHintBox(itemId) {
+    const box = document.getElementById('pracHintBody_' + itemId);
+    const btn = document.getElementById('btnToggleHint_' + itemId);
+    if (!box) return;
+    const willShow = box.classList.contains('hidden');
+    box.classList.toggle('hidden', !willShow);
+    if (btn) btn.textContent = willShow ? 'ซ่อนสรุปความรู้ ▴' : 'เปิดอ่านสรุปตรงจุดออกสอบ ▾';
+  }
+
+  function retryStudentPracticeItem(itemId) {
+    if (!STATE.practiceCardState) STATE.practiceCardState = {};
+    if (!STATE.practiceAttempts) STATE.practiceAttempts = {};
+    delete STATE.practiceCardState[itemId];
+    delete STATE.practiceAttempts[itemId];
+    renderStudentPracticeCards(STATE.studentSubFilter || 'ALL');
+  }
+
+  function revealCompletedExplanation(itemId) {
+    if (!STATE.practiceCardState) STATE.practiceCardState = {};
+    const st = STATE.practiceCardState[itemId] || {};
+    st.showReview = !st.showReview;
+    STATE.practiceCardState[itemId] = st;
+    renderStudentPracticeCards(STATE.studentSubFilter || 'ALL');
+  }
+
+  function renderQuizSummaryPanel_(qs) {
+    const total = qs.items.length;
+    const correctCount = qs.items.filter(it => qs.results[it.itemId] && qs.results[it.itemId].isCorrect).length;
+    const pct = total ? Math.round((correctCount / total) * 100) : 0;
+    const msg = pct >= 80
+      ? 'ยอดเยี่ยมมาก! ความแม่นยำระดับพร้อมลงสนาม O-NET จริงเลยครับ'
+      : (pct >= 50
+        ? 'เก่งมากเลย! ทบทวนข้อที่ยังพลาดด้านล่างอีกนิด รับรองคะแนนพุ่งแน่นอน'
+        : 'เริ่มต้นได้ดีมาก! ลองอ่านคำอธิบายข้อที่พลาดแล้วท้าทายชุดใหม่อีกครั้งนะ');
+    const stars = pct >= 80 ? '⭐⭐⭐' : (pct >= 50 ? '⭐⭐' : '⭐');
+
+    return `
+      <div class="text-center space-y-2 pb-3 border-b" style="border-color: var(--gw-line);">
+        <div class="text-2xl">${stars}</div>
+        <h3 class="text-lg font-bold">สรุปผลการตะลุยโจทย์ ${total} ข้อ</h3>
+        <div class="text-3xl font-bold gw-tabular" style="color: var(--gw-accent);">${correctCount} / ${total} <span class="text-base">(${pct}%)</span></div>
+        <div class="text-xs font-semibold" style="color: var(--gw-muted);">เวลาที่ใช้: ${formatQuizDuration_(qs.elapsedSec)} • ${escHtml(msg)}</div>
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+          <button type="button" onclick="startStudentQuizChallenge()" class="gw-btn-primary !py-2 !px-4 text-xs font-bold">⚡ ตะลุยชุดใหม่ 10 ข้อ</button>
+          <button type="button" onclick="exitStudentQuizChallenge()" class="gw-btn-soft !py-2 !px-4 text-xs font-bold">กลับโหมดฝึกปกติ</button>
+        </div>
+      </div>
+      <div class="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+        ${qs.items.map((it, idx) => {
+          const r = qs.results[it.itemId];
+          const ok = r && r.isCorrect;
+          return `<div class="gw-subcard space-y-1 text-xs border" style="border-color: ${ok ? 'var(--gw-success-bd)' : 'var(--gw-danger-bd)'};">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold">${idx + 1}. ${escHtml(SUBJECT_NAMES[it.subjectCode] || it.subjectCode)} (${escHtml(it.indicatorCode)})</span>
+              <span class="${ok ? 'gw-badge-success' : 'gw-badge-danger'}">${ok ? '✓ ถูก' : (r ? '✕ ผิด (ตอบข้อ ' + escHtml(r.selectedChoice) + ')' : 'ไม่ได้ตอบ')}</span>
+            </div>
+            <div class="font-semibold">${formatMultilineEsc_(it.questionText.slice(0, 180))}${it.questionText.length > 180 ? '…' : ''}</div>
+            ${r ? `<div class="text-[11px]" style="color: var(--gw-muted);"><b>เฉลยข้อ ${escHtml(r.correctChoice)}:</b> ${formatMultilineEsc_(r.explanation)}</div>` : ''}
+          </div>`;
+        }).join('')}
+      </div>`;
+  }
+
+  function renderSinglePracticeCardHtml_(it, opts = {}) {
+    const isQuiz = Boolean(opts.isQuiz);
+    const isDone = Boolean(opts.isDone);
+    const st = (STATE.practiceCardState && STATE.practiceCardState[it.itemId]) || {};
+    const indDesc = getIndicatorDesc(it.indicatorCode);
+    const mediaHtml = renderItemMediaHtml_(it);
+    const hideSummaryInitially = !isQuiz && STATE.stuHideSummaryFirst && !(st.tries > 0) && !st.locked;
+    const eliminatedSet = new Set(st.eliminatedChoices || []);
+
+    let feedbackHtml = '';
+    let feedbackCls = 'hidden';
+    if (st.locked && st.isCorrect) {
+      feedbackCls = 'gw-alert-success text-xs stu-pop';
+      feedbackHtml = `<b>ถูกต้อง! เก่งมากเลย 🎉</b><br>${formatMultilineEsc_(st.explanation || '')}`;
+    } else if (st.locked && !st.isCorrect) {
+      feedbackCls = 'gw-alert-danger text-xs';
+      feedbackHtml = `<b>ยังไม่ถูกนะครับ (คำตอบที่ถูกคือข้อ ${escHtml(st.correctChoice)})</b><br>${formatMultilineEsc_(st.explanation || '')}`;
+    } else if (!st.locked && st.tries === 1) {
+      feedbackCls = 'gw-alert-warn text-xs';
+      feedbackHtml = '<b>ยังไม่ถูกนะครับ (โอกาสแก้ตัวครั้งที่ 2)</b><br>ลองอ่าน "สรุปตรงจุดออกสอบ" ด้านบน แล้วเลือกคำตอบใหม่อีกครั้งได้เลยครับ!';
+    } else if (isDone && st.showReview) {
+      feedbackCls = 'gw-alert-info text-xs';
+      feedbackHtml = `<b>💡 เฉลยข้อ ${escHtml(it.correctChoice)}:</b><br>${formatMultilineEsc_(it.explanation || '—')}`;
+    }
+
+    const canAdvanceInStep = (STATE.practiceMode === 'STEP' || isQuiz) && st.locked;
+    const isLastQuizQ = isQuiz && STATE.quizSession && (STATE.quizSession.index + 1 >= STATE.quizSession.items.length);
+
+    return `
+      <div class="gw-panel space-y-3" data-item-id="${escHtml(it.itemId)}">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${opts.displayNumber ? `<span class="px-2 py-0.5 rounded-md text-xs font-bold gw-tabular" style="background: var(--gw-button); color: var(--gw-button-ink);">ข้อ ${opts.displayNumber}</span>` : ''}
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold" style="background: var(--gw-accent-soft); color: var(--gw-accent);">
+              ${escHtml(SUBJECT_NAMES[it.subjectCode] || it.subjectCode)} | สาระที่ ${escHtml(it.strandNo || '-')} | ${escHtml(it.indicatorCode)}
+            </span>
+          </div>
+          <span id="pracStatus_${escHtml(it.itemId)}" class="${isDone ? 'gw-badge-success' : 'gw-badge-warn'}">
+            ${isDone ? '✓ ผ่านแล้ว' : 'รอฝึกทำ'}
+          </span>
+        </div>
+
+        ${indDesc ? `<div class="text-xs" style="color: var(--gw-muted);">${escHtml(indDesc)}</div>` : ''}
+
+        ${!isQuiz ? `
+          <div class="gw-subcard text-xs leading-relaxed space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="font-bold text-sm" style="color: var(--gw-accent);">${escHtml(it.summaryTitle)}</h4>
+              <button type="button" id="btnToggleHint_${escHtml(it.itemId)}" onclick="toggleCardHintBox('${escHtml(it.itemId)}')" class="text-[11px] font-bold underline cursor-pointer" style="color: var(--gw-accent);">
+                ${hideSummaryInitially ? 'เปิดอ่านสรุปตรงจุดออกสอบ ▾' : 'ซ่อนสรุปความรู้ ▴'}
+              </button>
+            </div>
+            <div id="pracHintBody_${escHtml(it.itemId)}" class="${hideSummaryInitially ? 'hidden ' : ''}pt-1">
+              <b>สรุปตรงจุดออกสอบ:</b> ${formatMultilineEsc_(it.summaryText)}
+            </div>
+          </div>` : ''}
+
+        <div class="text-sm font-bold leading-relaxed pt-1">${formatMultilineEsc_(it.questionText)}</div>
+
+        ${mediaHtml ? `<div class="space-y-2.5">${mediaHtml}</div>` : ''}
+
+        <div id="pracChoices_${escHtml(it.itemId)}" class="space-y-2">
+          ${[1, 2, 3, 4].map(n => {
+            const cStr = String(n);
+            const isChosen = String(st.selectedChoice || '') === cStr;
+            const isCorrectKey = String(st.correctChoice || '') === cStr;
+            let extraCls = '';
+            let disabledAttr = '';
+            if (st.submitting) {
+              disabledAttr = 'disabled';
+              if (isChosen) extraCls = ' is-loading';
+            } else if (st.locked) {
+              disabledAttr = 'disabled';
+              if (st.isCorrect && isChosen) extraCls = ' is-correct';
+              else if (!st.isCorrect && isChosen) extraCls = ' is-wrong';
+              else if (!st.isCorrect && isCorrectKey) extraCls = ' is-correct';
+            } else if (eliminatedSet.has(cStr)) {
+              disabledAttr = 'disabled';
+              extraCls = ' is-eliminated';
+            }
+            return `
+              <button type="button" data-choice="${n}" ${disabledAttr}
+                onclick="answerStudentPractice('${escHtml(it.itemId)}', '${n}')"
+                class="stu-choice-btn${extraCls}">
+                <span class="stu-choice-num">${n}</span>
+                <span class="flex-1">${formatMultilineEsc_(it['choice' + n])}</span>
+              </button>`;
+          }).join('')}
+        </div>
+
+        <div id="pracFeedback_${escHtml(it.itemId)}" class="${feedbackCls}">${feedbackHtml}</div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            ${(!isQuiz && st.locked) ? `<button type="button" onclick="retryStudentPracticeItem('${escHtml(it.itemId)}')" class="gw-btn-soft !py-1.5 !px-3 text-xs font-bold">🔄 ลองทำข้อนี้ใหม่</button>` : ''}
+            ${(!isQuiz && isDone && !st.locked) ? `<button type="button" onclick="revealCompletedExplanation('${escHtml(it.itemId)}')" class="gw-btn-soft !py-1.5 !px-3 text-xs font-bold">${st.showReview ? 'ซ่อนเฉลย' : '💡 ดูเฉลยและวิธีคิด'}</button>` : ''}
+          </div>
+          ${canAdvanceInStep ? `<button type="button" onclick="stepStudentPractice(1)" class="gw-btn-primary !py-1.5 !px-4 text-xs font-bold">${isLastQuizQ ? 'ดูสรุปคะแนน 🏆' : 'ข้อถัดไป →'}</button>` : ''}
+        </div>
+      </div>`;
   }
 
   function renderStudentPracticeCards(subFilter) {
     const data = STATE.studentPortalData;
     if (!data) return;
-    const filterKey = subFilter || STATE.studentSubFilter || 'ALL';
-    const items = data.practiceItems || [];
+    if (subFilter !== undefined) STATE.studentSubFilter = subFilter || 'ALL';
+    updateStudentSummaryHeader_();
+
     const doneSet = new Set(data.completedItemIds || []);
-    const pct = items.length ? Math.round((doneSet.size / items.length) * 100) : 0;
-    document.getElementById('stuProgressText').textContent = `ความก้าวหน้า ${pct}% (${doneSet.size}/${items.length} บทเรียน)`;
-    document.getElementById('stuProgressBar').style.width = `${pct}%`;
-
-    const histBox = document.getElementById('stuExamHistoryBox');
-    histBox.innerHTML = ['61', '64', '65', '63'].map(code => {
-      const pre = (data.examHistory || []).find(r => r.subjectCode === code && r.round === 'PRE');
-      const post = (data.examHistory || []).find(r => r.subjectCode === code && r.round === 'POST');
-      return `<div class="gw-subcard">
-        <div class="text-xs font-bold">${escHtml(SUBJECT_NAMES[code])}</div>
-        <div class="text-xs mt-1 gw-tabular" style="color: var(--gw-muted);">
-          Pre: <b>${pre ? pre.totalScore : '-'}</b> | Post: <b style="color: var(--gw-accent);">${post ? post.totalScore : '-'}</b>
-        </div>
-      </div>`;
-    }).join('');
-
-    const filtered = filterKey === 'ALL' ? items : items.filter(x => x.subjectCode === filterKey);
+    const container = document.getElementById('stuPracticeContainer');
     const stepNav = document.getElementById('stuStepperNav');
     const stepStatus = document.getElementById('stuStepperStatus');
-    let visibleList = filtered;
+    const qMapEl = document.getElementById('stuQuestionMap');
+    const quizBar = document.getElementById('stuQuizBar');
+    const quizSummary = document.getElementById('stuQuizSummary');
+    const browseMoreWrap = document.getElementById('stuBrowseMoreWrap');
+    const filteredCountText = document.getElementById('stuFilteredCountText');
 
-    if (STATE.practiceMode === 'STEP' && filtered.length > 0) {
-      const safeIdx = Math.max(0, Math.min(STATE.practiceStepIndex || 0, filtered.length - 1));
-      STATE.practiceStepIndex = safeIdx;
-      visibleList = [filtered[safeIdx]];
-      if (stepNav) stepNav.classList.remove('hidden');
-      if (stepStatus) stepStatus.textContent = `ข้อที่ ${safeIdx + 1} / ${filtered.length}`;
-    } else if (stepNav) {
-      stepNav.classList.add('hidden');
-    }
+    // QUIZ CHALLENGE MODE
+    if (STATE.practiceMode === 'QUIZ' && STATE.quizSession) {
+      const qs = STATE.quizSession;
+      if (browseMoreWrap) browseMoreWrap.classList.add('hidden');
+      if (stepNav) stepNav.classList.add('hidden');
+      if (quizBar) quizBar.classList.toggle('hidden', qs.finished);
+      if (filteredCountText) filteredCountText.textContent = `โหมดตะลุยโจทย์ ${qs.items.length} ข้อ`;
 
-    const container = document.getElementById('stuPracticeContainer');
-    if (!visibleList.length) {
-      container.innerHTML = '<div class="gw-panel text-xs md:col-span-2" style="color: var(--gw-muted);">ยังไม่มีแบบฝึกในหมวดวิชานี้ครับ ลองเลือก "ทุกวิชา" หรือรอคุณครูกรรมการเพิ่มข้อสอบ</div>';
+      if (qs.finished) {
+        if (quizSummary) {
+          quizSummary.classList.remove('hidden');
+          quizSummary.innerHTML = renderQuizSummaryPanel_(qs);
+        }
+        container.className = 'hidden';
+        return;
+      }
+
+      if (quizSummary) quizSummary.classList.add('hidden');
+      const curItem = qs.items[qs.index];
+      const qProgLbl = document.getElementById('stuQuizProgressLabel');
+      const qScoreLbl = document.getElementById('stuQuizScoreLabel');
+      const qTimerLbl = document.getElementById('stuQuizTimerLabel');
+      const liveCorrect = qs.items.filter(x => qs.results[x.itemId] && qs.results[x.itemId].isCorrect).length;
+      if (qProgLbl) qProgLbl.textContent = `ข้อที่ ${qs.index + 1} / ${qs.items.length}`;
+      if (qScoreLbl) qScoreLbl.textContent = `ถูก ${liveCorrect} ข้อ`;
+      if (qTimerLbl) qTimerLbl.textContent = `⏱ ${formatQuizDuration_(qs.elapsedSec)}`;
+
+      if (stepNav && qMapEl) {
+        stepNav.classList.remove('hidden');
+        if (stepStatus) stepStatus.textContent = `ข้อที่ ${qs.index + 1} / ${qs.items.length}`;
+        const prevBtn = document.getElementById('btnStuStepPrev');
+        const nextBtn = document.getElementById('btnStuStepNext');
+        if (prevBtn) prevBtn.disabled = qs.index <= 0;
+        if (nextBtn) {
+          nextBtn.disabled = false;
+          nextBtn.textContent = qs.index + 1 >= qs.items.length ? 'ส่งคำตอบ & ดูผล 🏆' : 'ข้อถัดไป →';
+        }
+        qMapEl.innerHTML = qs.items.map((it, idx) => {
+          const r = qs.results[it.itemId];
+          let cls = 'stu-qmap-dot';
+          if (idx === qs.index) cls += ' is-current';
+          else if (r && r.isCorrect) cls += ' is-done';
+          else if (r && !r.isCorrect) cls += ' is-quiz-wrong';
+          return `<button type="button" class="${cls}" onclick="jumpStudentPracticeTo(${idx})" aria-label="ไปยังข้อที่ ${idx + 1}">${idx + 1}</button>`;
+        }).join('');
+      }
+
+      container.className = 'max-w-3xl mx-auto space-y-4';
+      container.innerHTML = renderSinglePracticeCardHtml_(curItem, {
+        isQuiz: true,
+        isDone: doneSet.has(curItem.itemId),
+        displayNumber: qs.index + 1
+      });
       return;
     }
 
-    container.innerHTML = visibleList.map(it => {
-      const isDone = doneSet.has(it.itemId);
-      const indDesc = getIndicatorDesc(it.indicatorCode);
-      return `<div class="gw-panel space-y-3">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold" style="background: var(--gw-accent-soft); color: var(--gw-accent);">
-            ${escHtml(SUBJECT_NAMES[it.subjectCode] || it.subjectCode)} | ${escHtml(it.indicatorCode)}
-          </span>
-          <span id="pracStatus_${escHtml(it.itemId)}" class="${isDone ? 'gw-badge-success' : 'gw-badge-warn'}">
-            ${isDone ? '✓ ผ่านแล้ว' : 'รอฝึกทำ'}
-          </span>
-        </div>
-        ${indDesc ? `<div class="text-xs" style="color: var(--gw-muted);">${escHtml(indDesc)}</div>` : ''}
-        <h4 class="font-bold text-sm">${escHtml(it.summaryTitle)}</h4>
-        <div class="gw-subcard text-xs leading-relaxed">
-          <b>สรุปตรงจุดออกสอบ:</b> ${escHtml(it.summaryText)}
-        </div>
-        <div class="text-xs font-bold pt-1">คำถาม: ${escHtml(it.questionText)}</div>
-        <div id="pracChoices_${escHtml(it.itemId)}" class="space-y-1.5 text-xs">
-          ${[1, 2, 3, 4].map(n => `
-            <button type="button" data-choice="${n}" onclick="answerStudentPractice('${escHtml(it.itemId)}', '${n}')"
-              class="gw-btn-soft w-full !justify-start text-left py-2.5 px-3">
-              ${n}) ${escHtml(it['choice' + n])}
-            </button>
-          `).join('')}
-        </div>
-        <div id="pracFeedback_${escHtml(it.itemId)}" class="hidden text-xs"></div>
-      </div>`;
-    }).join('');
+    // NORMAL STUDY MODE (STEP or ALL)
+    if (quizBar) quizBar.classList.add('hidden');
+    if (quizSummary) quizSummary.classList.add('hidden');
+
+    const filtered = getFilteredStudentPracticeItems_();
+    if (filteredCountText) {
+      filteredCountText.textContent = `พบโจทย์ตรงตัวกรอง ${filtered.length} ข้อ`;
+    }
+
+    if (!filtered.length) {
+      if (stepNav) stepNav.classList.add('hidden');
+      if (browseMoreWrap) browseMoreWrap.classList.add('hidden');
+      container.className = 'space-y-4';
+      container.innerHTML = '<div class="gw-panel text-xs text-center py-6" style="color: var(--gw-muted);">ไม่พบแบบฝึกในตัวกรองที่เลือก ลองเปลี่ยนเป็น "ทุกวิชา" หรือ "ทั้งหมด" ได้เลยครับ</div>';
+      return;
+    }
+
+    if (STATE.practiceMode === 'STEP') {
+      if (browseMoreWrap) browseMoreWrap.classList.add('hidden');
+      const safeIdx = Math.max(0, Math.min(STATE.practiceStepIndex || 0, filtered.length - 1));
+      STATE.practiceStepIndex = safeIdx;
+      const curItem = filtered[safeIdx];
+
+      if (stepNav) stepNav.classList.remove('hidden');
+      if (stepStatus) stepStatus.textContent = `ข้อที่ ${safeIdx + 1} / ${filtered.length}`;
+      const prevBtn = document.getElementById('btnStuStepPrev');
+      const nextBtn = document.getElementById('btnStuStepNext');
+      if (prevBtn) prevBtn.disabled = safeIdx <= 0;
+      if (nextBtn) {
+        nextBtn.disabled = safeIdx >= filtered.length - 1;
+        nextBtn.textContent = 'ข้อถัดไป →';
+      }
+      if (qMapEl) {
+        qMapEl.innerHTML = filtered.map((it, idx) => {
+          let cls = 'stu-qmap-dot';
+          if (idx === safeIdx) cls += ' is-current';
+          else if (doneSet.has(it.itemId)) cls += ' is-done';
+          return `<button type="button" class="${cls}" onclick="jumpStudentPracticeTo(${idx})" aria-label="ไปยังข้อที่ ${idx + 1}">${idx + 1}</button>`;
+        }).join('');
+      }
+
+      container.className = 'max-w-3xl mx-auto space-y-4';
+      container.innerHTML = renderSinglePracticeCardHtml_(curItem, {
+        isQuiz: false,
+        isDone: doneSet.has(curItem.itemId),
+        displayNumber: safeIdx + 1
+      });
+    } else {
+      if (stepNav) stepNav.classList.add('hidden');
+      const limit = STATE.stuBrowseLimit || 20;
+      const visibleList = filtered.slice(0, limit);
+      if (browseMoreWrap) {
+        browseMoreWrap.classList.toggle('hidden', filtered.length <= visibleList.length);
+        const btnMore = document.getElementById('btnStuBrowseMore');
+        if (btnMore) btnMore.textContent = `แสดงโจทย์เพิ่มอีก ${Math.min(20, filtered.length - visibleList.length)} ข้อ (แสดงแล้ว ${visibleList.length}/${filtered.length})`;
+      }
+      container.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+      container.innerHTML = visibleList.map((it, idx) => renderSinglePracticeCardHtml_(it, {
+        isQuiz: false,
+        isDone: doneSet.has(it.itemId),
+        displayNumber: idx + 1
+      })).join('');
+    }
   }
 
   async function answerStudentPractice(itemId, choiceNo) {
     if (!STATE.practiceAttempts) STATE.practiceAttempts = {};
-    const prevTries = STATE.practiceAttempts[itemId] || 0;
-    const currentTry = prevTries + 1;
+    if (!STATE.practiceCardState) STATE.practiceCardState = {};
+    const st = STATE.practiceCardState[itemId] || {
+      tries: 0,
+      eliminatedChoices: [],
+      locked: false,
+      selectedChoice: '',
+      isCorrect: false,
+      explanation: '',
+      correctChoice: '',
+      submitting: false
+    };
+    if (st.submitting || st.locked) return;
 
-    const res = await callGas('apiSubmitPracticeAnswer', {
-      authToken: STATE.authToken || '',
-      studentId: STATE.currentStudent.studentId,
-      schoolId: STATE.currentStudent.schoolId,
-      itemId,
-      selectedAnswer: choiceNo
-    });
-    STATE.practiceAttempts[itemId] = currentTry;
+    const isQuiz = STATE.practiceMode === 'QUIZ' && Boolean(STATE.quizSession);
+    st.submitting = true;
+    st.selectedChoice = String(choiceNo);
+    STATE.practiceCardState[itemId] = st;
+    renderStudentPracticeCards();
 
-    const fb = document.getElementById('pracFeedback_' + itemId);
-    const choicesBox = document.getElementById('pracChoices_' + itemId);
+    try {
+      const res = await callGas('apiSubmitPracticeAnswer', {
+        authToken: STATE.authToken || '',
+        studentId: STATE.currentStudent.studentId,
+        schoolId: STATE.currentStudent.schoolId,
+        itemId,
+        selectedAnswer: choiceNo
+      });
 
-    if (fb) {
-      fb.classList.remove('hidden');
-      if (res.isCorrect) {
-        fb.className = 'gw-alert-success text-xs';
-        fb.innerHTML = `<b>ถูกต้อง! เก่งมากเลย 🎉</b><br>${escHtml(res.explanation)}`;
-      } else if (currentTry === 1) {
-        fb.className = 'gw-alert-warn text-xs';
-        fb.innerHTML = '<b>ยังไม่ถูกนะครับ (โอกาสแก้ตัวครั้งที่ 2)</b><br>ลองกลับไปอ่าน "สรุปตรงจุดออกสอบ" ด้านบน แล้วเลือกคำตอบใหม่อีกครั้งได้เลยครับ!';
-        if (choicesBox) {
-          const btn = choicesBox.querySelector(`button[data-choice="${choiceNo}"]`);
-          if (btn) {
-            btn.disabled = true;
-            btn.style.opacity = '0.55';
-          }
+      const currentTry = (STATE.practiceAttempts[itemId] || 0) + 1;
+      STATE.practiceAttempts[itemId] = currentTry;
+
+      st.submitting = false;
+      st.tries = currentTry;
+      st.isCorrect = Boolean(res && res.isCorrect);
+      st.correctChoice = String((res && res.correctChoice) || '');
+      st.explanation = String((res && res.explanation) || '');
+
+      if (st.isCorrect) {
+        st.locked = true;
+        STATE.stuStreak = (STATE.stuStreak || 0) + 1;
+        if (STATE.studentPortalData && !STATE.studentPortalData.completedItemIds.includes(itemId)) {
+          STATE.studentPortalData.completedItemIds.push(itemId);
         }
+      } else if (isQuiz || currentTry >= 2) {
+        st.locked = true;
+        STATE.stuStreak = 0;
       } else {
-        fb.className = 'gw-alert-danger text-xs';
-        fb.innerHTML = `<b>ยังไม่ถูกนะครับ (คำตอบที่ถูกคือข้อ ${escHtml(res.correctChoice)})</b><br>${escHtml(res.explanation)}`;
+        if (!st.eliminatedChoices.includes(String(choiceNo))) {
+          st.eliminatedChoices.push(String(choiceNo));
+        }
+        STATE.stuStreak = 0;
       }
-    }
+      STATE.practiceCardState[itemId] = st;
 
-    if (res.isCorrect && STATE.studentPortalData) {
-      if (!STATE.studentPortalData.completedItemIds.includes(itemId)) {
-        STATE.studentPortalData.completedItemIds.push(itemId);
+      if (isQuiz && STATE.quizSession) {
+        STATE.quizSession.results[itemId] = {
+          selectedChoice: String(choiceNo),
+          isCorrect: st.isCorrect,
+          correctChoice: st.correctChoice,
+          explanation: st.explanation
+        };
       }
-      const badge = document.getElementById('pracStatus_' + itemId);
-      if (badge) {
-        badge.className = 'gw-badge-success';
-        badge.textContent = '✓ ผ่านแล้ว';
-      }
-      const totalItems = (STATE.studentPortalData.practiceItems || []).length;
-      const doneCount = STATE.studentPortalData.completedItemIds.length;
-      const pct = totalItems ? Math.round((doneCount / totalItems) * 100) : 0;
-      document.getElementById('stuProgressText').textContent = `ความก้าวหน้า ${pct}% (${doneCount}/${totalItems} บทเรียน)`;
-      document.getElementById('stuProgressBar').style.width = `${pct}%`;
+      renderStudentPracticeCards();
+    } catch (err) {
+      st.submitting = false;
+      STATE.practiceCardState[itemId] = st;
+      showToast('ส่งคำตอบไม่สำเร็จ: ' + (err && err.message ? err.message : err), 'error');
+      renderStudentPracticeCards();
     }
   }
 
@@ -9736,7 +10392,7 @@
     if (titleEl) titleEl.textContent = 'ตรวจสอบ / แก้ไขรายข้อ หรือเพิ่มโจทย์เสริมด้วยตนเอง';
     if (cancelBtn) cancelBtn.classList.add('hidden');
     if (editIdEl) editIdEl.value = '';
-    ['pbSummaryTitle', 'pbSummaryText', 'pbQuestionText', 'pbChoice1', 'pbChoice2', 'pbChoice3', 'pbChoice4', 'pbExplanation'].forEach(id => {
+    ['pbSummaryTitle', 'pbSummaryText', 'pbQuestionText', 'pbChoice1', 'pbChoice2', 'pbChoice3', 'pbChoice4', 'pbExplanation', 'pbImageUrl'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.value = '';
     });
@@ -9942,7 +10598,10 @@
       return;
     }
 
-    listBox.innerHTML = items.map((it, idx) => `
+    listBox.innerHTML = items.map((it, idx) => {
+      const imgUrl = String(it.imageUrl || '').split('|')[0].trim();
+      const thumbSrc = imgUrl ? resolvePracticeAssetUrl_(imgUrl) : '';
+      return `
       <div class="gw-subcard space-y-2">
         <div class="flex items-start justify-between gap-2 flex-wrap">
           <div class="flex flex-wrap items-center gap-1.5">
@@ -9952,6 +10611,8 @@
             <span class="text-[11px] font-bold" style="color: var(--gw-muted);">
               สาระที่ ${escHtml(it.strandNo || '-')} | ${escHtml(it.indicatorCode || '-')}
             </span>
+            ${thumbSrc ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-800">🖼️ มีภาพประกอบ</span>' : ''}
+            ${it.richContentJson ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">📊 มีตาราง</span>' : ''}
           </div>
           <div class="flex items-center gap-1.5">
             <button type="button" onclick="editPracticeBankItem('${escHtml(it.itemId)}')" class="gw-btn-soft !py-1 !px-2.5 text-[11px] font-bold">แก้ไข</button>
@@ -9960,11 +10621,12 @@
         </div>
         <div class="text-xs font-bold">${escHtml(it.summaryTitle)}</div>
         <div class="text-xs" style="color: var(--gw-muted);">คำถาม: ${escHtml(it.questionText)}</div>
+        ${thumbSrc ? `<img src="${escHtml(thumbSrc)}" alt="ภาพประกอบ ${escHtml(it.itemId)}" class="max-h-24 rounded border bg-white p-1">` : ''}
         <div class="text-[11px]" style="color: var(--gw-accent);">
           เฉลยข้อ ${escHtml(it.correctChoice)} | ตัวเลือก 1) ${escHtml(it.choice1)} • 2) ${escHtml(it.choice2)} • 3) ${escHtml(it.choice3)} • 4) ${escHtml(it.choice4)}
         </div>
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
   }
 
   function editPracticeBankItem(itemId) {
@@ -9986,6 +10648,8 @@
     document.getElementById('pbChoice4').value = it.choice4 || '';
     document.getElementById('pbCorrectChoice').value = String(it.correctChoice || '1');
     document.getElementById('pbExplanation').value = it.explanation || '';
+    const imgUrlEl = document.getElementById('pbImageUrl');
+    if (imgUrlEl) imgUrlEl.value = it.imageUrl || '';
 
     const titleEl = document.getElementById('pbFormTitle');
     const cancelBtn = document.getElementById('btnPbCancelEdit');
@@ -10014,6 +10678,8 @@
     const choice4 = document.getElementById('pbChoice4').value.trim();
     const correctChoice = document.getElementById('pbCorrectChoice').value;
     const explanation = document.getElementById('pbExplanation').value.trim();
+    const imgUrlEl = document.getElementById('pbImageUrl');
+    const imageUrl = imgUrlEl ? imgUrlEl.value.trim() : '';
 
     if (!summaryTitle || !questionText || !choice1 || !choice2 || !choice3 || !choice4) {
       showToast('กรุณากรอกชื่อเรื่อง คำถาม และตัวเลือก 1–4 ให้ครบถ้วนครับ', 'error');
@@ -10037,7 +10703,8 @@
         choice3,
         choice4,
         correctChoice,
-        explanation
+        explanation,
+        imageUrl
       });
       if (!res || !res.ok) {
         showToast((res && res.error) || 'บันทึกโจทย์ไม่สำเร็จ', 'error');
