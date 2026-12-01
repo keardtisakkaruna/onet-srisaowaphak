@@ -9625,11 +9625,11 @@
         overlay.setAttribute('aria-modal', 'true');
         overlay.setAttribute('aria-label', 'ตัวอย่างรายงานผลการตรวจ IOC มาตรฐานกระดาษ A4');
         overlay.style.overscrollBehavior = 'contain';
-        overlay.className = 'no-print fixed inset-0 z-50 overflow-y-auto bg-slate-900/75 p-4 flex flex-col items-center';
+        overlay.className = 'no-print fixed inset-0 z-[9999] overflow-y-auto bg-slate-900/80 p-4 pb-16 flex flex-col items-center';
         document.body.appendChild(overlay);
       }
       overlay.innerHTML = `
-        <div class="w-full max-w-[210mm] flex flex-wrap items-center justify-between gap-2 mb-3 bg-white text-slate-900 px-4 py-2.5 rounded-xl shadow-lg">
+        <div class="sticky top-0 z-20 w-full max-w-[210mm] shrink-0 flex flex-wrap items-center justify-between gap-2 mb-3 bg-white text-slate-900 px-4 py-2.5 rounded-xl shadow-lg border border-slate-200">
           <div class="font-bold text-sm">ตัวอย่างรายงานผลการตรวจ IOC มาตรฐานกระดาษ A4 (TH SarabunPSK • print-3x)</div>
           <div class="flex flex-wrap items-center gap-2">
             <select id="iocPrintMarginSelect" aria-label="เลือกระยะขอบกระดาษ A4" onchange="updateIocPreviewMargins_(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-slate-50 text-slate-800">
@@ -9641,7 +9641,7 @@
             <button type="button" onclick="document.getElementById('iocA4PreviewOverlay').remove()" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">ปิดหน้าต่าง</button>
           </div>
         </div>
-        <div id="iocA4PreviewSheet" class="w-full max-w-[210mm] min-h-[297mm] bg-white text-slate-900 shadow-2xl rounded-sm" style="padding:${cfg.top} ${cfg.right} ${cfg.bottom} ${cfg.left};box-sizing:border-box;">
+        <div id="iocA4PreviewSheet" class="w-full max-w-[210mm] shrink-0 bg-white text-slate-900 shadow-2xl rounded-sm" style="height:auto;min-height:297mm;padding:${cfg.top} ${cfg.right} ${cfg.bottom} ${cfg.left};box-sizing:border-box;">
           ${reportHtml}
         </div>
       `;
