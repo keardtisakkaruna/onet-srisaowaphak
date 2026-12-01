@@ -9433,51 +9433,163 @@
     const avgIocA4Txt = Number(summary.evaluatedCount || 0) > 0 ? fmtFixed(summary.overallAvgIoc, 2, '0.00') : '- (รอตรวจ)';
 
     return `
-      <div style="text-align:center;font-size:20pt;font-weight:700;line-height:1.25;">แบบรายงานผลการตรวจประเมินความเที่ยงตรงเชิงเนื้อหาของข้อสอบ (IOC)</div>
-      <div style="text-align:center;font-size:15.5pt;font-weight:700;line-height:1.3;margin-bottom:8pt;">โครงการยกระดับผลสัมฤทธิ์ผลการทดสอบทางการศึกษาระดับชาติขั้นพื้นฐาน (O-NET)<br>ชั้นประถมศึกษาปีที่ 6 ปีการศึกษา 2569 — กลุ่มโรงเรียนศรีเสาวภาค สพป.สระบุรี เขต 2</div>
-      <p style="text-indent:2.5cm;text-align:justify;margin:6pt 0;">${thaiDistributeHtml(introText)}</p>
-      <table style="width:100%;border-collapse:collapse;margin:8pt 0;">
-        <tbody>
-          <tr><td style="border:1px solid #334155;padding:4pt 6pt;font-weight:700;width:32%;background:#F8FAFC;">รายวิชา / ชุดข้อสอบ</td><td style="border:1px solid #334155;padding:4pt 6pt;font-weight:700;">${escHtml(subjectName)} (${escHtml(subjectCode)}) — ${escHtml(roundLabel)}</td></tr>
-          <tr><td style="border:1px solid #334155;padding:4pt 6pt;font-weight:700;background:#F8FAFC;">องค์ประชุมคณะกรรมการ</td><td style="border:1px solid #334155;padding:4pt 6pt;">ประเมินแล้ว ${summary.evaluatedCount} จาก ${summary.totalCommitteeCount || summary.evaluatedCount} ท่าน</td></tr>
-          <tr><td style="border:1px solid #334155;padding:4pt 6pt;font-weight:700;background:#F8FAFC;">ผลสรุปภาพรวม IOC</td><td style="border:1px solid #334155;padding:4pt 6pt;font-weight:700;">ผ่านเกณฑ์ (IOC &gt;= 0.50) จำนวน ${summary.passingItemsCount}/${summary.totalItems} ข้อ | ค่าเฉลี่ย IOC = ${escHtml(avgIocA4Txt)}</td></tr>
-          <tr><td style="border:1px solid #334155;padding:4pt 6pt;font-weight:700;background:#F8FAFC;">วันที่จัดทำรายงาน</td><td style="border:1px solid #334155;padding:4pt 6pt;">${escHtml(reportDate)}</td></tr>
-        </tbody>
-      </table>
-      <div style="font-size:16pt;font-weight:700;margin-top:8pt;">1. ตารางผลการประเมินค่าดัชนีความสอดคล้อง (IOC) รายข้อ</div>
-      <table style="width:100%;border-collapse:collapse;margin-top:4pt;">
-        <thead>
-          <tr style="background:#EFECE6;">
-            <th style="border:1px solid #334155;padding:4pt;width:7%;">ข้อ</th>
-            <th style="border:1px solid #334155;padding:4pt;width:17%;">ตัวชี้วัด</th>
-            <th style="border:1px solid #334155;padding:4pt;width:9%;">ผู้ตรวจ</th>
-            <th style="border:1px solid #334155;padding:4pt;width:8%;">+1</th>
-            <th style="border:1px solid #334155;padding:4pt;width:8%;">0</th>
-            <th style="border:1px solid #334155;padding:4pt;width:8%;">-1</th>
-            <th style="border:1px solid #334155;padding:4pt;width:11%;">ค่า IOC</th>
-            <th style="border:1px solid #334155;padding:4pt;width:32%;">ผลประเมิน / ข้อเสนอแนะ</th>
-          </tr>
-        </thead>
-        <tbody>${itemRows || '<tr><td colspan="8" style="border:1px solid #334155;padding:6pt;text-align:center;">ไม่มีรายการข้อสอบ</td></tr>'}</tbody>
-      </table>
-      <div style="font-size:16pt;font-weight:700;margin-top:10pt;">2. รายชื่อคณะกรรมการผู้ตรวจประเมินคุณภาพข้อสอบ (IOC)</div>
-      <table style="width:100%;border-collapse:collapse;margin-top:4pt;">
-        <thead>
-          <tr style="background:#EFECE6;">
-            <th style="border:1px solid #334155;padding:4pt;width:10%;">ลำดับ</th>
-            <th style="border:1px solid #334155;padding:4pt;width:34%;">ชื่อ - นามสกุล คณะกรรมการ</th>
-            <th style="border:1px solid #334155;padding:4pt;width:28%;">สถานศึกษา</th>
-            <th style="border:1px solid #334155;padding:4pt;width:28%;">ความเห็นเพิ่มเติม</th>
-          </tr>
-        </thead>
-        <tbody>${evalRows}</tbody>
-      </table>
-      <div style="margin-top:22pt;text-align:right;padding-right:1.5cm;">
-        <div>ลงชื่อ .......................................................... ผู้รายงานผลการตรวจประเมิน</div>
-        <div>(${escHtml(reporter)})</div>
-        <div>วันที่จัดทำรายงาน: ${escHtml(reportDate)}</div>
+      <div class="ioc-a4-doc" style="color:#000000;font-size:15.5pt;line-height:1.42;">
+        <div style="text-align:center;font-size:20pt;font-weight:700;line-height:1.25;">แบบรายงานผลการตรวจประเมินความเที่ยงตรงเชิงเนื้อหาของข้อสอบ (IOC)</div>
+        <div style="text-align:center;font-size:15.5pt;font-weight:700;line-height:1.35;margin-bottom:8pt;">โครงการยกระดับผลสัมฤทธิ์ผลการทดสอบทางการศึกษาระดับชาติขั้นพื้นฐาน (O-NET)<br>ชั้นประถมศึกษาปีที่ 6 ปีการศึกษา 2569 — กลุ่มโรงเรียนศรีเสาวภาค สพป.สระบุรี เขต 2</div>
+        <p style="text-indent:2.5cm;text-align:justify;margin:6pt 0;line-height:1.45;word-wrap:break-word;overflow-wrap:break-word;">${escHtml(introText)}</p>
+        <table class="doc-table" style="margin:8pt 0;">
+          <tbody>
+            <tr><td style="font-weight:700;width:30%;background:#F8FAFC;">รายวิชา / ชุดข้อสอบ</td><td style="font-weight:700;">${escHtml(subjectName)} (${escHtml(subjectCode)}) — ${escHtml(roundLabel)}</td></tr>
+            <tr><td style="font-weight:700;background:#F8FAFC;">องค์ประชุมคณะกรรมการ</td><td>ประเมินแล้ว ${summary.evaluatedCount} จาก ${summary.totalCommitteeCount || summary.evaluatedCount} ท่าน</td></tr>
+            <tr><td style="font-weight:700;background:#F8FAFC;">ผลสรุปภาพรวม IOC</td><td style="font-weight:700;">ผ่านเกณฑ์ (IOC &gt;= 0.50) จำนวน ${summary.passingItemsCount}/${summary.totalItems} ข้อ | ค่าเฉลี่ย IOC = ${escHtml(avgIocA4Txt)}</td></tr>
+            <tr><td style="font-weight:700;background:#F8FAFC;">วันที่จัดทำรายงาน</td><td>${escHtml(reportDate)}</td></tr>
+          </tbody>
+        </table>
+        <div class="print3x-heading" style="font-size:16pt;font-weight:700;margin-top:10pt;margin-bottom:4pt;break-after:avoid;page-break-after:avoid;">1. ตารางผลการประเมินค่าดัชนีความสอดคล้อง (IOC) รายข้อ</div>
+        <table class="doc-table">
+          <thead>
+            <tr style="background:#EFECE6;">
+              <th style="width:7%;text-align:center;">ข้อ</th>
+              <th style="width:17%;text-align:center;">ตัวชี้วัด</th>
+              <th style="width:9%;text-align:center;">ผู้ตรวจ</th>
+              <th style="width:8%;text-align:center;">+1</th>
+              <th style="width:8%;text-align:center;">0</th>
+              <th style="width:8%;text-align:center;">-1</th>
+              <th style="width:11%;text-align:center;">ค่า IOC</th>
+              <th style="width:32%;text-align:center;">ผลประเมิน / ข้อเสนอแนะ</th>
+            </tr>
+          </thead>
+          <tbody>${itemRows || '<tr><td colspan="8" style="text-align:center;">ไม่มีรายการข้อสอบ</td></tr>'}</tbody>
+        </table>
+        <div class="print3x-heading" style="font-size:16pt;font-weight:700;margin-top:12pt;margin-bottom:4pt;break-after:avoid;page-break-after:avoid;">2. รายชื่อคณะกรรมการผู้ตรวจประเมินคุณภาพข้อสอบ (IOC)</div>
+        <table class="doc-table">
+          <thead>
+            <tr style="background:#EFECE6;">
+              <th style="width:10%;text-align:center;">ลำดับ</th>
+              <th style="width:34%;text-align:center;">ชื่อ - นามสกุล คณะกรรมการ</th>
+              <th style="width:28%;text-align:center;">สถานศึกษา</th>
+              <th style="width:28%;text-align:center;">ความเห็นเพิ่มเติม</th>
+            </tr>
+          </thead>
+          <tbody>${evalRows}</tbody>
+        </table>
+        <div class="print3x-signature-block" style="margin-top:24pt;text-align:right;padding-right:1cm;break-inside:avoid;page-break-inside:avoid;">
+          <div>ลงชื่อ .......................................................... ผู้รายงานผลการตรวจประเมิน</div>
+          <div style="padding-right:2.2cm;">(${escHtml(reporter)})</div>
+          <div style="padding-right:1.4cm;">วันที่จัดทำรายงาน: ${escHtml(reportDate)}</div>
+        </div>
       </div>
     `;
+  }
+
+  const PRINT3X_MARGIN_PRESETS = {
+    officialReport: { label: 'รายงานทางการ (บน 20 / ขวา 18 / ล่าง 20 / ซ้าย 25 มม.)', top: '20mm', right: '18mm', bottom: '20mm', left: '25mm' },
+    saraban:        { label: 'ระเบียบสารบรรณ (บน 25 / ขวา 20 / ล่าง 20 / ซ้าย 30 มม.)', top: '25mm', right: '20mm', bottom: '20mm', left: '30mm' },
+    compact:        { label: 'ประหยัดหน้ากระดาษ (บน 15 / ขวา 12 / ล่าง 15 / ซ้าย 18 มม.)', top: '15mm', right: '12mm', bottom: '15mm', left: '18mm' }
+  };
+
+  function print3xPopoutA4_(title, bodyHtml, presetKey = 'officialReport') {
+    const cfg = PRINT3X_MARGIN_PRESETS[presetKey] || PRINT3X_MARGIN_PRESETS.officialReport;
+    const baseHref = (window.location && window.location.href) ? window.location.href.replace(/[^/]*$/, '') : '';
+    const fontUrlReg = baseHref ? (baseHref + 'fonts/THSarabun.ttf') : './fonts/THSarabun.ttf';
+    const fontUrlBold = baseHref ? (baseHref + 'fonts/THSarabun-Bold.ttf') : './fonts/THSarabun-Bold.ttf';
+
+    const cssRules = [
+      "@font-face { font-family: 'TH SarabunPSK'; src: url('" + fontUrlReg + "') format('truetype'); font-weight: 400; font-style: normal; font-display: block; }",
+      "@font-face { font-family: 'TH SarabunPSK'; src: url('" + fontUrlBold + "') format('truetype'); font-weight: 700; font-style: normal; font-display: block; }",
+      '@page { size: A4 portrait; margin: 0; }',
+      "* { box-sizing: border-box; font-family: 'TH SarabunPSK', 'Sarabun', sans-serif !important; font-synthesis: none !important; }",
+      'html, body { margin: 0; padding: 0; background: #ffffff; color: #000000; font-size: 15.5pt; line-height: 1.42; -webkit-print-color-adjust: exact; print-color-adjust: exact; }',
+      '.print3x-page-frame { width: 100%; border-collapse: collapse; border: none; margin: 0; padding: 0; }',
+      '.print3x-page-frame > thead { display: table-header-group; }',
+      '.print3x-page-frame > tfoot { display: table-footer-group; }',
+      '.print3x-page-frame > thead > tr > td.print3x-frame-top { height: ' + cfg.top + '; border: none; padding: 0; }',
+      '.print3x-page-frame > tfoot > tr > td.print3x-frame-bottom { height: ' + cfg.bottom + '; border: none; padding: 0; }',
+      '.print3x-page-frame > tbody > tr > td.print3x-frame-body { border: none; padding: 0 ' + cfg.right + ' 0 ' + cfg.left + '; vertical-align: top; }',
+      'table.doc-table { width: 100%; border-collapse: collapse; table-layout: fixed; }',
+      'table.doc-table thead { display: table-header-group; }',
+      'table.doc-table tr { break-inside: avoid; page-break-inside: avoid; }',
+      'table.doc-table th, table.doc-table td { border: 1px solid #334155; padding: 4pt 6pt; vertical-align: top; word-wrap: break-word; overflow-wrap: break-word; line-height: 1.38; }',
+      '.print3x-heading { break-after: avoid; page-break-after: avoid; }',
+      '.print3x-signature-block { break-inside: avoid; page-break-inside: avoid; }'
+    ].join('\n');
+
+    let popup = null;
+    try {
+      popup = window.open('', '_blank', 'width=960,height=1080');
+    } catch (e) {
+      popup = null;
+    }
+
+    if (popup && popup.document) {
+      try {
+        popup.document.open();
+        popup.document.write('<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>' + escHtml(title || 'พิมพ์รายงาน A4') + '</title></head><body></body></html>');
+        popup.document.close();
+
+        const stEl = popup.document.createElement('style');
+        stEl.textContent = cssRules;
+        popup.document.head.appendChild(stEl);
+
+        popup.document.body.innerHTML =
+          '<table class="print3x-page-frame">' +
+          '<thead><tr><td class="print3x-frame-top"></td></tr></thead>' +
+          '<tbody><tr><td class="print3x-frame-body">' + bodyHtml + '</td></tr></tbody>' +
+          '<tfoot><tr><td class="print3x-frame-bottom"></td></tr></tfoot>' +
+          '</table>';
+
+        let printed = false;
+        const doPrint = () => {
+          if (printed) return;
+          printed = true;
+          try { popup.focus(); popup.print(); } catch (err) {}
+        };
+        const fontsReady = (popup.document.fonts && popup.document.fonts.ready) ? popup.document.fonts.ready : Promise.resolve();
+        fontsReady.then(() => setTimeout(doPrint, 180)).catch(() => setTimeout(doPrint, 300));
+        setTimeout(doPrint, 1500);
+        return true;
+      } catch (err) {
+        try { popup.close(); } catch (e2) {}
+      }
+    }
+
+    /* Fallback if popup blocked: in-page dynamic @page print */
+    const printArea = document.getElementById('printArea');
+    if (printArea) printArea.innerHTML = bodyHtml;
+    const oldSt = document.getElementById('print3x-fallback-page-style');
+    if (oldSt && oldSt.parentNode) oldSt.parentNode.removeChild(oldSt);
+    const dynSt = document.createElement('style');
+    dynSt.id = 'print3x-fallback-page-style';
+    dynSt.textContent = '@page { size: A4 portrait; margin: ' + cfg.top + ' ' + cfg.right + ' ' + cfg.bottom + ' ' + cfg.left + '; }';
+    document.head.appendChild(dynSt);
+    const cleanup = () => {
+      const s = document.getElementById('print3x-fallback-page-style');
+      if (s && s.parentNode) s.parentNode.removeChild(s);
+    };
+    window.addEventListener('afterprint', cleanup, { once: true });
+    setTimeout(cleanup, 4000);
+    setTimeout(() => window.print(), 80);
+    return false;
+  }
+
+  function updateIocPreviewMargins_(presetKey) {
+    const sheet = document.getElementById('iocA4PreviewSheet');
+    const cfg = PRINT3X_MARGIN_PRESETS[presetKey] || PRINT3X_MARGIN_PRESETS.officialReport;
+    if (sheet) {
+      sheet.style.padding = `${cfg.top} ${cfg.right} ${cfg.bottom} ${cfg.left}`;
+    }
+    STATE.iocPrintMarginPreset = presetKey;
+  }
+
+  function printCurrentIocA4Modal_() {
+    const presetKey = (document.getElementById('iocPrintMarginSelect') && document.getElementById('iocPrintMarginSelect').value) || STATE.iocPrintMarginPreset || 'officialReport';
+    const title = STATE.iocLastReportTitle || 'แบบรายงานผลการตรวจประเมิน IOC';
+    const html = STATE.iocLastReportHtml || (document.getElementById('printArea') && document.getElementById('printArea').innerHTML) || '';
+    if (!html) {
+      showToast('ไม่พบเนื้อหารายงานสำหรับสั่งพิมพ์', 'error');
+      return;
+    }
+    print3xPopoutA4_(title, html, presetKey);
   }
 
   async function resolveIocReportSource_(source = 'COMM') {
@@ -9497,8 +9609,13 @@
         return;
       }
       const reportHtml = buildOfficialA4IocHtml(iocData);
+      STATE.iocLastReportHtml = reportHtml;
+      STATE.iocLastReportTitle = `รายงานผลตรวจ_IOC_${iocData.round}_${iocData.subjectName}_2569`;
       const printArea = document.getElementById('printArea');
       if (printArea) printArea.innerHTML = reportHtml;
+
+      const curPreset = STATE.iocPrintMarginPreset || 'officialReport';
+      const cfg = PRINT3X_MARGIN_PRESETS[curPreset] || PRINT3X_MARGIN_PRESETS.officialReport;
 
       let overlay = document.getElementById('iocA4PreviewOverlay');
       if (!overlay) {
@@ -9512,14 +9629,19 @@
         document.body.appendChild(overlay);
       }
       overlay.innerHTML = `
-        <div class="w-full max-w-[21cm] flex flex-wrap items-center justify-between gap-2 mb-3 bg-white text-slate-900 px-4 py-2.5 rounded-xl shadow-lg">
-          <div class="font-bold text-sm">ตัวอย่างรายงานผลการตรวจ IOC มาตรฐานกระดาษ A4 (TH SarabunPSK)</div>
-          <div class="flex gap-2">
-            <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">🖨️ สั่งพิมพ์ / บันทึก PDF</button>
-            <button type="button" onclick="document.getElementById('iocA4PreviewOverlay').remove()" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-800 text-xs font-bold">ปิดหน้าต่าง</button>
+        <div class="w-full max-w-[210mm] flex flex-wrap items-center justify-between gap-2 mb-3 bg-white text-slate-900 px-4 py-2.5 rounded-xl shadow-lg">
+          <div class="font-bold text-sm">ตัวอย่างรายงานผลการตรวจ IOC มาตรฐานกระดาษ A4 (TH SarabunPSK • print-3x)</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="iocPrintMarginSelect" aria-label="เลือกระยะขอบกระดาษ A4" onchange="updateIocPreviewMargins_(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-slate-50 text-slate-800">
+              <option value="officialReport" ${curPreset === 'officialReport' ? 'selected' : ''}>ขอบมาตรฐานรายงาน (20/18/20/25 มม.)</option>
+              <option value="saraban" ${curPreset === 'saraban' ? 'selected' : ''}>ขอบระเบียบสารบรรณ (25/20/20/30 มม.)</option>
+              <option value="compact" ${curPreset === 'compact' ? 'selected' : ''}>ขอบประหยัดหน้า (15/12/15/18 มม.)</option>
+            </select>
+            <button type="button" onclick="printCurrentIocA4Modal_()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">🖨️ สั่งพิมพ์ / บันทึก PDF (A4)</button>
+            <button type="button" onclick="document.getElementById('iocA4PreviewOverlay').remove()" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">ปิดหน้าต่าง</button>
           </div>
         </div>
-        <div class="w-full max-w-[21cm] bg-white text-slate-900 shadow-2xl rounded-sm" style="padding:2cm 1.5cm;font-family:'TH SarabunPSK','Sarabun',sans-serif;font-size:15pt;line-height:1.45;">
+        <div id="iocA4PreviewSheet" class="w-full max-w-[210mm] min-h-[297mm] bg-white text-slate-900 shadow-2xl rounded-sm" style="padding:${cfg.top} ${cfg.right} ${cfg.bottom} ${cfg.left};box-sizing:border-box;">
           ${reportHtml}
         </div>
       `;
@@ -11160,6 +11282,12 @@
   }
 
   function triggerPrintA4Report() {
+    const printArea = document.getElementById('printArea');
+    const html = printArea ? printArea.innerHTML : '';
+    if (html && typeof print3xPopoutA4_ === 'function') {
+      print3xPopoutA4_('รายงานผลยกระดับ O-NET ป.6 ศรีเสาวภาค 2569', html, 'officialReport');
+      return;
+    }
     window.print();
   }
 

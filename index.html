@@ -1534,10 +1534,53 @@
     }
   }
 
+  @font-face {
+    font-family: 'TH SarabunPSK';
+    src: url('./fonts/THSarabun.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'TH SarabunPSK';
+    src: url('./fonts/THSarabun-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  .ioc-a4-doc, .ioc-a4-doc * {
+    font-family: 'TH SarabunPSK', 'Sarabun', sans-serif !important;
+    font-synthesis: none !important;
+    box-sizing: border-box;
+  }
+  .ioc-a4-doc table.doc-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  .ioc-a4-doc table.doc-table th,
+  .ioc-a4-doc table.doc-table td {
+    border: 1px solid #334155;
+    padding: 4pt 6pt;
+    vertical-align: top;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    line-height: 1.38;
+  }
+  .ioc-a4-doc table.doc-table thead {
+    display: table-header-group;
+  }
+  .ioc-a4-doc table.doc-table tr,
+  .ioc-a4-doc .print3x-signature-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
   @media print {
     @page {
       size: A4 portrait;
-      margin: 15mm 15mm 15mm 20mm;
+      margin: 20mm 18mm 20mm 25mm;
     }
 
     html, body {
@@ -1546,6 +1589,10 @@
       height: auto !important;
       overflow: visible !important;
       background: #ffffff !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
     }
 
     #appShell,
@@ -1564,6 +1611,9 @@
       padding: 0 !important;
       margin: 0 !important;
       box-shadow: none !important;
+      font-family: 'TH SarabunPSK', 'Sarabun', sans-serif !important;
+      font-size: 16pt !important;
+      line-height: 1.42 !important;
     }
   }
 </style>
