@@ -1309,6 +1309,103 @@
       return `<w:tbl><w:tblPr><w:tblW w:w="8306" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="333333"/><w:left w:val="single" w:sz="4" w:space="0" w:color="333333"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="333333"/><w:right w:val="single" w:sz="4" w:space="0" w:color="333333"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="333333"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="333333"/></w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${gridXml}</w:tblGrid>${headerRowXml}${bodyRowsXml}</w:tbl>`;
     }
 
+    if (r && r.isCombined4) {
+      const modeC = r.reportMode || 'PRE_ONLY';
+      const isPostC = modeC === 'POST_ONLY';
+      const isSingleC = modeC === 'PRE_ONLY' || isPostC;
+      const roundTitleC = modeC === 'PRE_ONLY'
+        ? 'รายงานผลการวิเคราะห์คะแนนรวม 4 รายวิชา ก่อนติว (Pre O-NET) ปีการศึกษา 2569'
+        : (isPostC
+          ? 'รายงานผลการวิเคราะห์คะแนนรวม 4 รายวิชา หลังติว (Post O-NET) ปีการศึกษา 2569'
+          : 'รายงานผลการวิเคราะห์คะแนนรวม 4 รายวิชา เปรียบเทียบ Pre O-NET และ Post O-NET ปีการศึกษา 2569');
+      const introC = `ตามที่${schoolTitle} กลุ่มโรงเรียนศรีเสาวภาค สำนักงานเขตพื้นที่การศึกษาประถมศึกษาสระบุรี เขต 2 ได้ดำเนินการจัดสอบวัดผลสัมฤทธิ์ทางการเรียนระดับชั้นประถมศึกษาปีที่ 6 ครบทั้ง 4 รายวิชาหลัก (คณิตศาสตร์ ภาษาไทย วิทยาศาสตร์และเทคโนโลยี และภาษาอังกฤษ) ประจำปีการศึกษา 2569 เพื่อนำผลคะแนนรวมและคะแนนเฉลี่ยไปวางแผนยกระดับผลสัมฤทธิ์ O-NET นั้น สรุปผลการวิเคราะห์ได้ดังต่อไปนี้`;
+
+      const ovAvgC = isPostC ? r.overallPostAvg : r.overallPreAvg;
+      const ovSumC = isPostC ? r.overallPostSumAvg : r.overallPreSumAvg;
+
+      const t1Headers = isSingleC
+        ? ['ที่', 'รายวิชา', 'เข้าสอบ (คน)', 'คะแนนเฉลี่ย (/100)', 'สูงสุด / ต่ำสุด']
+        : ['ที่', 'รายวิชา', 'เฉลี่ย Pre O-NET', 'เฉลี่ย Post O-NET', 'พัฒนาการ (Gain)'];
+      const t1Widths = [660, 2990, 1400, 1656, 1600];
+      const t1Rows = (r.subjectSummaries || []).map((s, idx) => {
+        if (isSingleC) {
+          const cnt = isPostC ? s.postCount : s.preCount;
+          const avg = isPostC ? s.postAvg : s.preAvg;
+          const mx = isPostC ? s.postMax : s.preMax;
+          const mn = isPostC ? s.postMin : s.preMin;
+          return [String(idx + 1), `${s.name} (${s.code})`, String(cnt), avg !== null ? fmtFixed(avg, 2) : '-', mx !== null ? `${fmtFixed(mx, 2)} / ${fmtFixed(mn, 2)}` : '-'];
+        }
+        return [
+          String(idx + 1),
+          `${s.name} (${s.code})`,
+          s.preAvg !== null ? `${fmtFixed(s.preAvg, 2)} (${s.preCount} คน)` : '-',
+          s.postAvg !== null ? `${fmtFixed(s.postAvg, 2)} (${s.postCount} คน)` : '-',
+          s.avgGain !== null ? `${s.avgGain >= 0 ? '+' : ''}${fmtFixed(s.avgGain, 2)}` : '-'
+        ];
+      });
+      t1Rows.push(isSingleC
+        ? ['-', 'คะแนนเฉลี่ยรวมทั้ง 4 วิชา', String(r.totalStudents || 0), ovAvgC !== null ? fmtFixed(ovAvgC, 2) : '-', `รวมเฉลี่ย ${ovSumC !== null ? fmtFixed(ovSumC, 2) : '-'}`]
+        : ['-', 'คะแนนเฉลี่ยรวมทั้ง 4 วิชา', r.overallPreAvg !== null ? fmtFixed(r.overallPreAvg, 2) : '-', r.overallPostAvg !== null ? fmtFixed(r.overallPostAvg, 2) : '-', r.overallGain !== null ? `${r.overallGain >= 0 ? '+' : ''}${fmtFixed(r.overallGain, 2)}` : '-']
+      );
+
+      const t2Headers = isSingleC
+        ? ['เลขที่', 'ชื่อ - นามสกุลนักเรียน', 'คณิต (64)', 'ไทย (61)', 'วิทย์ (65)', 'อังกฤษ (63)', 'รวม (/400)', 'เฉลี่ย (/100)']
+        : ['เลขที่', 'ชื่อ - นามสกุลนักเรียน', 'รวม Pre', 'เฉลี่ย Pre', 'รวม Post', 'เฉลี่ย Post', 'Gain'];
+      const t2Widths = isSingleC
+        ? [580, 2406, 840, 840, 840, 840, 980, 980]
+        : [640, 2766, 980, 980, 980, 980, 980];
+      const t2Aligns = isSingleC
+        ? ['center', 'left', 'center', 'center', 'center', 'center', 'center', 'center']
+        : ['center', 'left', 'center', 'center', 'center', 'center', 'center'];
+      const t2Rows = (r.combinedStudents || []).map((st, idx) => {
+        const seat = String(st.studentNo || (idx + 1));
+        if (isSingleC) {
+          const m = isPostC ? st.post : st.pre;
+          const sumV = isPostC ? st.postSum : st.preSum;
+          const avgV = isPostC ? st.postAvg : st.preAvg;
+          return [
+            seat,
+            String(st.studentName || st.studentId || ''),
+            hasFiniteNumber(m['64']) ? fmtFixed(m['64'], 2) : '-',
+            hasFiniteNumber(m['61']) ? fmtFixed(m['61'], 2) : '-',
+            hasFiniteNumber(m['65']) ? fmtFixed(m['65'], 2) : '-',
+            hasFiniteNumber(m['63']) ? fmtFixed(m['63'], 2) : '-',
+            sumV !== null ? fmtFixed(sumV, 2) : '-',
+            avgV !== null ? fmtFixed(avgV, 2) : '-'
+          ];
+        }
+        return [
+          seat,
+          String(st.studentName || st.studentId || ''),
+          st.preSum !== null ? fmtFixed(st.preSum, 2) : '-',
+          st.preAvg !== null ? fmtFixed(st.preAvg, 2) : '-',
+          st.postSum !== null ? fmtFixed(st.postSum, 2) : '-',
+          st.postAvg !== null ? fmtFixed(st.postAvg, 2) : '-',
+          st.avgGain !== null ? `${st.avgGain >= 0 ? '+' : ''}${fmtFixed(st.avgGain, 2)}` : '-'
+        ];
+      });
+      if (t2Rows.length) {
+        t2Rows.push(isSingleC
+          ? ['-', 'ค่าเฉลี่ยรวมทั้งโรงเรียน', ...(r.subjectSummaries || []).map(s => (isPostC ? s.postAvg : s.preAvg) !== null ? fmtFixed(isPostC ? s.postAvg : s.preAvg, 2) : '-'), ovSumC !== null ? fmtFixed(ovSumC, 2) : '-', ovAvgC !== null ? fmtFixed(ovAvgC, 2) : '-']
+          : ['-', 'ค่าเฉลี่ยรวมทั้งโรงเรียน', r.overallPreSumAvg !== null ? fmtFixed(r.overallPreSumAvg, 2) : '-', r.overallPreAvg !== null ? fmtFixed(r.overallPreAvg, 2) : '-', r.overallPostSumAvg !== null ? fmtFixed(r.overallPostSumAvg, 2) : '-', r.overallPostAvg !== null ? fmtFixed(r.overallPostAvg, 2) : '-', r.overallGain !== null ? `${r.overallGain >= 0 ? '+' : ''}${fmtFixed(r.overallGain, 2)}` : '-']
+        );
+      }
+
+      return [
+        makePara(roundTitleC, { align: 'center', bold: true, sz: 38, after: 20 }),
+        makePara('โครงการยกระดับผลสัมฤทธิ์ผลการทดสอบทางการศึกษาระดับชาติขั้นพื้นฐาน (O-NET)', { align: 'center', bold: true, sz: 32, after: 20 }),
+        makePara(`สรุปรวมทั้ง 4 รายวิชาหลัก | ${schoolTitle}`, { align: 'center', bold: true, sz: 34, after: 140 }),
+        makePara(introC, { align: 'thaiDistribute', indent: 720, bold: false, sz: 32, after: 140 }),
+        makePara('1. สรุปคะแนนเฉลี่ยจำแนกรายวิชาทั้ง 4 วิชา และคะแนนเฉลี่ยรวม', { align: 'left', bold: true, sz: 32, before: 120, after: 80, keepNext: true }),
+        makeTable(t1Widths, t1Headers, t1Rows, ['center', 'left', 'center', 'center', 'center']),
+        makePara('2. สรุปคะแนนรวม 4 วิชา และคะแนนเฉลี่ยรายบุคคล เรียงตามเลขที่', { align: 'left', bold: true, sz: 32, before: 180, after: 80, keepNext: true }),
+        makeTable(t2Widths, t2Headers, t2Rows.length ? t2Rows : [t2Headers.map(() => '-')], t2Aligns),
+        makePara('ลงชื่อ .......................................................... ผู้รายงานผล', { align: 'right', before: 320, after: 20 }),
+        makePara(`(${reporterName})`, { align: 'right', before: 0, after: 20 }),
+        makePara(`วันที่พิมพ์รายงาน: ${reportDateText}`, { align: 'right', before: 0, after: 40 })
+      ].join('');
+    }
+
     const introText = `ตามที่${schoolTitle} กลุ่มโรงเรียนศรีเสาวภาค สำนักงานเขตพื้นที่การศึกษาประถมศึกษาสระบุรี เขต 2 ได้ดำเนินการจัดสอบวัดผลก่อนติว (Pre O-NET) และหลังติว (Post O-NET) รายวิชา${subjectName} (รหัสวิชา ${subjectCode}) ชั้นประถมศึกษาปีที่ 6 ปีการศึกษา 2569 เพื่อวิเคราะห์จุดควรพัฒนารายตัวชี้วัดตามผังการสร้างข้อสอบของสถาบันทดสอบทางการศึกษาแห่งชาติ (องค์การมหาชน) นั้น สรุปผลการวิเคราะห์ได้ดังต่อไปนี้`;
 
     const avgGainNum = hasFiniteNumber(r.avgGain) ? Number(r.avgGain) : 0;
@@ -12467,11 +12564,478 @@
     `;
   }
 
+  const COMBINED_4_SUBJECTS_ = [
+    { code: '64', short: 'คณิต (64)', name: 'คณิตศาสตร์' },
+    { code: '61', short: 'ไทย (61)', name: 'ภาษาไทย' },
+    { code: '65', short: 'วิทย์ (65)', name: 'วิทยาศาสตร์และเทคโนโลยี' },
+    { code: '63', short: 'อังกฤษ (63)', name: 'ภาษาอังกฤษ' }
+  ];
+
+  async function loadCombined4SchoolAnalyticsReport_(schoolId, reportMode) {
+    const kpiEl = document.getElementById('analyticsKpiCards');
+    const indPanel = document.getElementById('analyticsIndividualPanel');
+    const previewEl = document.getElementById('liveReportPaperPreview');
+    if (kpiEl) {
+      kpiEl.innerHTML = '<div class="gw-subcard sm:col-span-3 text-center text-sm opacity-75 py-4">กำลังรวมข้อมูลคะแนนทั้ง 4 รายวิชา...</div>';
+    }
+
+    const detailRound = reportMode === 'POST_ONLY' ? 'POST' : 'PRE';
+    const subPromises = COMBINED_4_SUBJECTS_.map(sub =>
+      callGas('apiGetSchoolAnalytics', { schoolId, subjectCode: sub.code }).catch(() => null)
+    );
+    const seatPromise = (schoolId && schoolId !== 'ALL')
+      ? callGas('apiGetGradingSheetInit', {
+          authToken: STATE.authToken || '',
+          schoolId,
+          round: detailRound,
+          subjectCode: '64'
+        }).catch(() => null)
+      : Promise.resolve(null);
+
+    const results = await Promise.all([...subPromises, seatPromise]);
+    const subResults = results.slice(0, 4);
+    const seatInit = results[4];
+
+    const schoolObj = STATE.schools.find(s => s.schoolId === schoolId);
+    const schoolTitle = schoolId === 'ALL'
+      ? 'กลุ่มโรงเรียนศรีเสาวภาค สพป.สระบุรี เขต 2 (รวมทั้ง 8 โรงเรียน)'
+      : schoolObj ? schoolObj.schoolName : schoolId;
+
+    const seatById = {};
+    if (seatInit && seatInit.ok && Array.isArray(seatInit.students)) {
+      seatInit.students.forEach(s => {
+        seatById[String(s.studentId)] = Number(s.studentNo || 0);
+      });
+    }
+
+    const studentMap = {};
+    const subjectSummaries = COMBINED_4_SUBJECTS_.map((sub, idx) => {
+      const res = subResults[idx];
+      const r = (res && res.ok && res.report) ? res.report : { preCount: 0, preAvg: 0, postCount: 0, postAvg: 0, avgGain: 0, allStudents: [] };
+      const preVals = [];
+      const postVals = [];
+      (r.allStudents || []).forEach((st, sIdx) => {
+        const sid = String(st.studentId || st.studentName || `S_${sIdx}`);
+        if (!studentMap[sid]) {
+          studentMap[sid] = {
+            studentId: sid,
+            studentName: st.studentName || sid,
+            studentNo: seatById[sid] || Number(st.studentNo || 0) || (sIdx + 1),
+            pre: {},
+            post: {}
+          };
+        }
+        if (hasFiniteNumber(st.preScore)) {
+          const v = Number(st.preScore);
+          studentMap[sid].pre[sub.code] = v;
+          preVals.push(v);
+        }
+        if (hasFiniteNumber(st.postScore)) {
+          const v = Number(st.postScore);
+          studentMap[sid].post[sub.code] = v;
+          postVals.push(v);
+        }
+      });
+      return {
+        code: sub.code,
+        short: sub.short,
+        name: sub.name,
+        preCount: Number(r.preCount || preVals.length || 0),
+        preAvg: Number(r.preCount || preVals.length || 0) > 0 ? Number(r.preAvg || 0) : null,
+        preMax: preVals.length ? Math.max(...preVals) : null,
+        preMin: preVals.length ? Math.min(...preVals) : null,
+        postCount: Number(r.postCount || postVals.length || 0),
+        postAvg: Number(r.postCount || postVals.length || 0) > 0 ? Number(r.postAvg || 0) : null,
+        postMax: postVals.length ? Math.max(...postVals) : null,
+        postMin: postVals.length ? Math.min(...postVals) : null,
+        avgGain: (Number(r.preCount || 0) > 0 && Number(r.postCount || 0) > 0) ? Number(r.avgGain || 0) : null
+      };
+    });
+
+    const combinedStudents = Object.values(studentMap).map(st => {
+      const preScores = COMBINED_4_SUBJECTS_.map(s => st.pre[s.code]).filter(v => hasFiniteNumber(v)).map(Number);
+      const postScores = COMBINED_4_SUBJECTS_.map(s => st.post[s.code]).filter(v => hasFiniteNumber(v)).map(Number);
+      const preSum = preScores.length ? preScores.reduce((a, b) => a + b, 0) : null;
+      const preAvg = preScores.length ? (preSum / preScores.length) : null;
+      const postSum = postScores.length ? postScores.reduce((a, b) => a + b, 0) : null;
+      const postAvg = postScores.length ? (postSum / postScores.length) : null;
+      const avgGain = (preAvg !== null && postAvg !== null) ? (postAvg - preAvg) : null;
+      return {
+        ...st,
+        preSubCount: preScores.length,
+        preSum,
+        preAvg,
+        postSubCount: postScores.length,
+        postSum,
+        postAvg,
+        avgGain
+      };
+    }).sort((a, b) => (Number(a.studentNo || 9999) - Number(b.studentNo || 9999)) || String(a.studentName || '').localeCompare(String(b.studentName || ''), 'th'));
+
+    const validPreSubs = subjectSummaries.filter(s => s.preAvg !== null);
+    const validPostSubs = subjectSummaries.filter(s => s.postAvg !== null);
+    const overallPreAvg = validPreSubs.length ? (validPreSubs.reduce((a, s) => a + s.preAvg, 0) / validPreSubs.length) : null;
+    const overallPostAvg = validPostSubs.length ? (validPostSubs.reduce((a, s) => a + s.postAvg, 0) / validPostSubs.length) : null;
+    const overallPreSumAvg = validPreSubs.length ? validPreSubs.reduce((a, s) => a + s.preAvg, 0) : null;
+    const overallPostSumAvg = validPostSubs.length ? validPostSubs.reduce((a, s) => a + s.postAvg, 0) : null;
+    const overallGain = (overallPreAvg !== null && overallPostAvg !== null) ? (overallPostAvg - overallPreAvg) : null;
+
+    const rCombined = {
+      isCombined4: true,
+      reportMode,
+      subjectSummaries,
+      combinedStudents,
+      overallPreAvg,
+      overallPostAvg,
+      overallPreSumAvg,
+      overallPostSumAvg,
+      overallGain,
+      preSubsWithData: validPreSubs.length,
+      postSubsWithData: validPostSubs.length,
+      totalStudents: combinedStudents.length
+    };
+    STATE.lastAnalyticsPayload = {
+      schoolTitle,
+      subjectName: 'รวมทั้ง 4 รายวิชา (คณิตศาสตร์ ภาษาไทย วิทยาศาสตร์ฯ ภาษาอังกฤษ)',
+      subjectCode: 'ALL_4',
+      r: rCombined,
+      reportMode
+    };
+
+    if (reportMode === 'PRE_ONLY' || reportMode === 'POST_ONLY') {
+      const isPost = reportMode === 'POST_ONLY';
+      const roundName = isPost ? 'Post O-NET (หลังติว)' : 'Pre O-NET (ก่อนติว)';
+      const ovAvg = isPost ? overallPostAvg : overallPreAvg;
+      const ovSum = isPost ? overallPostSumAvg : overallPreSumAvg;
+      const subCnt = isPost ? validPostSubs.length : validPreSubs.length;
+      const stuAvgs = combinedStudents.map(s => isPost ? s.postAvg : s.preAvg).filter(v => v !== null);
+      kpiEl.innerHTML = `
+        <div class="gw-subcard">
+          <div class="text-xs font-bold" style="color: var(--gw-muted);">คะแนนเฉลี่ยรวม 4 วิชา (${roundName})</div>
+          <div class="text-3xl font-bold mt-1 gw-tabular" style="color: var(--gw-accent);">${ovAvg !== null ? fmtFixed(ovAvg, 2) : '-'} <span class="text-base font-normal">/ 100</span></div>
+          <div class="text-[11px] opacity-75 mt-0.5">คำนวณจาก ${subCnt} / 4 วิชาที่มีผลสอบ</div>
+        </div>
+        <div class="gw-subcard">
+          <div class="text-xs font-bold" style="color: var(--gw-muted);">คะแนนรวมเฉลี่ย (${subCnt > 0 ? `เต็ม ${subCnt * 100}` : 'เต็ม 400'})</div>
+          <div class="text-3xl font-bold mt-1 gw-tabular">${ovSum !== null ? fmtFixed(ovSum, 2) : '-'}</div>
+          <div class="text-[11px] opacity-75 mt-0.5">ผลรวมค่าเฉลี่ยทุกวิชาที่สอบแล้ว</div>
+        </div>
+        <div class="gw-subcard">
+          <div class="text-xs font-bold" style="color: var(--gw-muted);">ผู้เข้าสอบ / เฉลี่ยสูงสุด–ต่ำสุด</div>
+          <div class="text-2xl font-bold mt-1.5 gw-tabular">${stuAvgs.length} คน ${stuAvgs.length ? `(${fmtFixed(Math.max(...stuAvgs), 2)} / ${fmtFixed(Math.min(...stuAvgs), 2)})` : ''}</div>
+        </div>
+      `;
+    } else {
+      kpiEl.innerHTML = `
+        <div class="gw-subcard">
+          <div class="text-xs font-bold" style="color: var(--gw-muted);">เฉลี่ยรวม 4 วิชา (Pre O-NET)</div>
+          <div class="text-3xl font-bold mt-1 gw-tabular">${overallPreAvg !== null ? fmtFixed(overallPreAvg, 2) : '-'} <span class="text-base font-normal">/ 100</span></div>
+          <div class="text-[11px] opacity-75 mt-0.5">มีผลสอบ ${validPreSubs.length}/4 วิชา</div>
+        </div>
+        <div class="gw-subcard">
+          <div class="text-xs font-bold" style="color: var(--gw-muted);">เฉลี่ยรวม 4 วิชา (Post O-NET)</div>
+          <div class="text-3xl font-bold mt-1 gw-tabular" style="color: var(--gw-accent);">${overallPostAvg !== null ? fmtFixed(overallPostAvg, 2) : 'รอสอบ'}</div>
+          <div class="text-[11px] opacity-75 mt-0.5">มีผลสอบ ${validPostSubs.length}/4 วิชา</div>
+        </div>
+        <div class="gw-subcard">
+          <div class="text-xs font-bold" style="color: var(--gw-muted);">ค่าพัฒนาการเฉลี่ยรวม 4 วิชา (Gain)</div>
+          <div class="text-3xl font-bold mt-1 gw-tabular" style="color: ${overallGain === null ? 'var(--gw-muted)' : (overallGain >= 0 ? 'var(--gw-accent)' : 'var(--gw-danger-ink)')};">${overallGain !== null ? `${overallGain >= 0 ? '+' : ''}${fmtFixed(overallGain, 2)}` : 'รอสอบ Post'}</div>
+        </div>
+      `;
+    }
+
+    renderCombined4AnalyticsPanel_(rCombined);
+    const reportHtml = buildOfficialA4Combined4Html_(schoolTitle, rCombined);
+    if (previewEl) previewEl.innerHTML = reportHtml;
+    const printArea = document.getElementById('printArea');
+    if (printArea) printArea.innerHTML = reportHtml;
+  }
+
+  function renderCombined4AnalyticsPanel_(rC) {
+    const panel = document.getElementById('analyticsIndividualPanel');
+    if (!panel) return;
+    panel.classList.remove('hidden');
+    const mode = rC.reportMode || 'PRE_ONLY';
+    const isPost = mode === 'POST_ONLY';
+    const isCompare = mode === 'COMPARE';
+    const roundLabel = isCompare ? 'เปรียบเทียบ Pre vs Post' : (isPost ? 'Post O-NET (หลังติว)' : 'Pre O-NET (ก่อนติว)');
+
+    const subCardsHtml = rC.subjectSummaries.map(s => {
+      const avgVal = isPost ? s.postAvg : s.preAvg;
+      const cntVal = isPost ? s.postCount : s.preCount;
+      const valText = isCompare
+        ? `${s.preAvg !== null ? fmtFixed(s.preAvg, 2) : '-'} → ${s.postAvg !== null ? fmtFixed(s.postAvg, 2) : '-'}`
+        : (avgVal !== null ? fmtFixed(avgVal, 2) : 'ยังไม่มีคะแนน');
+      return `
+        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/80">
+          <div class="text-xs font-bold text-slate-600">${escHtml(s.short)}</div>
+          <div class="text-lg font-bold mt-0.5 gw-tabular" style="color:${avgVal !== null ? 'var(--gw-accent)' : '#64748b'};">${valText}</div>
+          <div class="text-[11px] text-slate-500">สอบแล้ว ${isCompare ? `Pre ${s.preCount} / Post ${s.postCount}` : `${cntVal} คน`}</div>
+        </div>
+      `;
+    }).join('');
+
+    const rowsHtml = rC.combinedStudents.map((st, idx) => {
+      if (isCompare) {
+        const gTxt = st.avgGain !== null ? `${st.avgGain >= 0 ? '+' : ''}${fmtFixed(st.avgGain, 2)}` : '-';
+        const gColor = st.avgGain === null ? '#64748b' : (st.avgGain >= 0 ? '#047857' : '#be123c');
+        return `
+          <tr class="border-b border-slate-200/70">
+            <td class="py-2 px-2 text-center font-bold gw-tabular">${escHtml(st.studentNo || (idx + 1))}</td>
+            <td class="py-2 px-2 font-semibold">${escHtml(st.studentName)}</td>
+            <td class="py-2 px-2 text-center gw-tabular">${st.preAvg !== null ? fmtFixed(st.preAvg, 2) : '-'}</td>
+            <td class="py-2 px-2 text-center gw-tabular font-bold" style="color:var(--gw-accent);">${st.postAvg !== null ? fmtFixed(st.postAvg, 2) : '-'}</td>
+            <td class="py-2 px-2 text-center gw-tabular font-bold" style="color:${gColor};">${gTxt}</td>
+          </tr>
+        `;
+      }
+      const mapObj = isPost ? st.post : st.pre;
+      const sumVal = isPost ? st.postSum : st.preSum;
+      const avgVal = isPost ? st.postAvg : st.preAvg;
+      const subCnt = isPost ? st.postSubCount : st.preSubCount;
+      const lvlBadge = avgVal === null
+        ? '<span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-600">ยังไม่ได้สอบ</span>'
+        : (avgVal >= 70
+          ? '<span class="px-2 py-0.5 rounded-full text-[11px] bg-emerald-100 text-emerald-800 font-bold">ดีมาก (≥70)</span>'
+          : (avgVal >= 50
+            ? '<span class="px-2 py-0.5 rounded-full text-[11px] bg-sky-100 text-sky-800 font-bold">ผ่านเกณฑ์</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[11px] bg-rose-100 text-rose-800 font-bold">ควรเสริมเข้ม</span>'));
+      return `
+        <tr class="border-b border-slate-200/70">
+          <td class="py-2 px-2 text-center font-bold gw-tabular">${escHtml(st.studentNo || (idx + 1))}</td>
+          <td class="py-2 px-2 font-semibold">${escHtml(st.studentName)}</td>
+          ${COMBINED_4_SUBJECTS_.map(s => `<td class="py-2 px-2 text-center gw-tabular">${hasFiniteNumber(mapObj[s.code]) ? fmtFixed(mapObj[s.code], 2) : '-'}</td>`).join('')}
+          <td class="py-2 px-2 text-center font-bold gw-tabular">${sumVal !== null ? fmtFixed(sumVal, 2) : '-'}${subCnt > 0 && subCnt < 4 ? `<span class="text-[10px] opacity-60"> (${subCnt}ว.)</span>` : ''}</td>
+          <td class="py-2 px-2 text-center font-bold gw-tabular" style="color:var(--gw-accent);">${avgVal !== null ? fmtFixed(avgVal, 2) : '-'}</td>
+          <td class="py-2 px-2 text-center">${lvlBadge}</td>
+        </tr>
+      `;
+    }).join('');
+
+    const footerRowHtml = isCompare
+      ? `
+        <tr class="bg-emerald-50/80 font-bold border-t-2 border-slate-300">
+          <td colspan="2" class="py-2 px-2 text-right">ค่าเฉลี่ยรวมทั้งโรงเรียน (4 วิชา)</td>
+          <td class="py-2 px-2 text-center gw-tabular">${rC.overallPreAvg !== null ? fmtFixed(rC.overallPreAvg, 2) : '-'}</td>
+          <td class="py-2 px-2 text-center gw-tabular" style="color:var(--gw-accent);">${rC.overallPostAvg !== null ? fmtFixed(rC.overallPostAvg, 2) : '-'}</td>
+          <td class="py-2 px-2 text-center gw-tabular">${rC.overallGain !== null ? `${rC.overallGain >= 0 ? '+' : ''}${fmtFixed(rC.overallGain, 2)}` : '-'}</td>
+        </tr>
+      `
+      : `
+        <tr class="bg-emerald-50/80 font-bold border-t-2 border-slate-300">
+          <td colspan="2" class="py-2 px-2 text-right">ค่าเฉลี่ยรวมทั้งโรงเรียน</td>
+          ${rC.subjectSummaries.map(s => {
+            const v = isPost ? s.postAvg : s.preAvg;
+            return `<td class="py-2 px-2 text-center gw-tabular">${v !== null ? fmtFixed(v, 2) : '-'}</td>`;
+          }).join('')}
+          <td class="py-2 px-2 text-center gw-tabular">${(isPost ? rC.overallPostSumAvg : rC.overallPreSumAvg) !== null ? fmtFixed(isPost ? rC.overallPostSumAvg : rC.overallPreSumAvg, 2) : '-'}</td>
+          <td class="py-2 px-2 text-center gw-tabular" style="color:var(--gw-accent);">${(isPost ? rC.overallPostAvg : rC.overallPreAvg) !== null ? fmtFixed(isPost ? rC.overallPostAvg : rC.overallPreAvg, 2) : '-'}</td>
+          <td class="py-2 px-2 text-center text-xs">เฉลี่ย 4 วิชา</td>
+        </tr>
+      `;
+
+    panel.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-base font-bold">📊 สรุปผลรวมทั้ง 4 รายวิชา และคะแนนเฉลี่ยรายบุคคล — ${escHtml(roundLabel)}</div>
+          <div class="text-xs opacity-75">เรียงตามเลขที่นักเรียน • แสดงคะแนนรายวิชา คะแนนรวม (เต็ม 400) และคะแนนเฉลี่ย (เต็ม 100)</div>
+        </div>
+        <span class="gw-pill gw-pill-success">ทั้งหมด ${rC.totalStudents} คน</span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${subCardsHtml}</div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs sm:text-sm border-collapse">
+          <thead>
+            <tr class="border-b-2 border-slate-300 text-left">
+              <th class="py-2 px-2 text-center w-12">เลขที่</th>
+              <th class="py-2 px-2">ชื่อ - นามสกุล</th>
+              ${isCompare
+                ? '<th class="py-2 px-2 text-center">เฉลี่ย 4 วิชา (Pre)</th><th class="py-2 px-2 text-center">เฉลี่ย 4 วิชา (Post)</th><th class="py-2 px-2 text-center">พัฒนาการ (Gain)</th>'
+                : '<th class="py-2 px-2 text-center">คณิต (64)</th><th class="py-2 px-2 text-center">ไทย (61)</th><th class="py-2 px-2 text-center">วิทย์ (65)</th><th class="py-2 px-2 text-center">อังกฤษ (63)</th><th class="py-2 px-2 text-center">รวม (/400)</th><th class="py-2 px-2 text-center">เฉลี่ย (/100)</th><th class="py-2 px-2 text-center">ระดับผล</th>'}
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml || '<tr><td colspan="9" class="py-4 text-center opacity-70">ยังไม่มีข้อมูลคะแนน</td></tr>'}
+            ${rC.combinedStudents.length ? footerRowHtml : ''}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function buildOfficialA4Combined4Html_(schoolTitle, rC) {
+    const mode = rC.reportMode || 'PRE_ONLY';
+    const isPreOnly = mode === 'PRE_ONLY';
+    const isPostOnly = mode === 'POST_ONLY';
+    const isSingle = isPreOnly || isPostOnly;
+    const roundTitle = isPreOnly
+      ? 'รายงานผลการวิเคราะห์คะแนนรวม 4 รายวิชา ก่อนติว (Pre O-NET) ปีการศึกษา 2569'
+      : (isPostOnly
+        ? 'รายงานผลการวิเคราะห์คะแนนรวม 4 รายวิชา หลังติว (Post O-NET) ปีการศึกษา 2569'
+        : 'รายงานผลการวิเคราะห์คะแนนรวม 4 รายวิชา เปรียบเทียบ Pre O-NET และ Post O-NET ปีการศึกษา 2569');
+    const roundShort = isPostOnly ? 'Post O-NET' : 'Pre O-NET';
+
+    const introText = `ตามที่${schoolTitle} กลุ่มโรงเรียนศรีเสาวภาค สำนักงานเขตพื้นที่การศึกษาประถมศึกษาสระบุรี เขต 2 ได้ดำเนินการจัดสอบวัดผลสัมฤทธิ์ทางการเรียนระดับชั้นประถมศึกษาปีที่ 6 ครบทั้ง 4 รายวิชาหลัก (คณิตศาสตร์ ภาษาไทย วิทยาศาสตร์และเทคโนโลยี และภาษาอังกฤษ) ประจำปีการศึกษา 2569 เพื่อนำผลคะแนนรวมและคะแนนเฉลี่ยไปวางแผนยกระดับผลสัมฤทธิ์ O-NET นั้น สรุปผลการวิเคราะห์ได้ดังต่อไปนี้`;
+
+    const subSummaryRows = rC.subjectSummaries.map((s, idx) => {
+      if (isSingle) {
+        const cnt = isPostOnly ? s.postCount : s.preCount;
+        const avg = isPostOnly ? s.postAvg : s.preAvg;
+        const mx = isPostOnly ? s.postMax : s.preMax;
+        const mn = isPostOnly ? s.postMin : s.preMin;
+        return `
+          <tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td>${escHtml(s.name)} (${escHtml(s.code)})</td>
+            <td style="text-align:center;">${cnt}</td>
+            <td style="text-align:center;font-weight:700;">${avg !== null ? fmtFixed(avg, 2) : '-'}</td>
+            <td style="text-align:center;">${mx !== null ? `${fmtFixed(mx, 2)} / ${fmtFixed(mn, 2)}` : '-'}</td>
+          </tr>
+        `;
+      }
+      const gTxt = s.avgGain !== null ? `${s.avgGain >= 0 ? '+' : ''}${fmtFixed(s.avgGain, 2)}` : '-';
+      return `
+        <tr>
+          <td style="text-align:center;">${idx + 1}</td>
+          <td>${escHtml(s.name)} (${escHtml(s.code)})</td>
+          <td style="text-align:center;">${s.preAvg !== null ? `${fmtFixed(s.preAvg, 2)} (${s.preCount} คน)` : '-'}</td>
+          <td style="text-align:center;">${s.postAvg !== null ? `${fmtFixed(s.postAvg, 2)} (${s.postCount} คน)` : '-'}</td>
+          <td style="text-align:center;font-weight:700;">${gTxt}</td>
+        </tr>
+      `;
+    }).join('');
+
+    const ovAvgSingle = isPostOnly ? rC.overallPostAvg : rC.overallPreAvg;
+    const ovSumSingle = isPostOnly ? rC.overallPostSumAvg : rC.overallPreSumAvg;
+    const subCntSingle = isPostOnly ? rC.postSubsWithData : rC.preSubsWithData;
+
+    const subFooterRow = isSingle
+      ? `
+        <tr style="background:#f1f5f9;font-weight:700;">
+          <td colspan="2" style="text-align:right;">คะแนนเฉลี่ยรวมทั้ง 4 วิชา (มีผลสอบ ${subCntSingle}/4 วิชา)</td>
+          <td style="text-align:center;">${rC.totalStudents}</td>
+          <td style="text-align:center;">${ovAvgSingle !== null ? fmtFixed(ovAvgSingle, 2) : '-'}</td>
+          <td style="text-align:center;">รวมเฉลี่ย ${ovSumSingle !== null ? fmtFixed(ovSumSingle, 2) : '-'}</td>
+        </tr>
+      `
+      : `
+        <tr style="background:#f1f5f9;font-weight:700;">
+          <td colspan="2" style="text-align:right;">คะแนนเฉลี่ยรวมทั้ง 4 วิชา</td>
+          <td style="text-align:center;">${rC.overallPreAvg !== null ? fmtFixed(rC.overallPreAvg, 2) : '-'}</td>
+          <td style="text-align:center;">${rC.overallPostAvg !== null ? fmtFixed(rC.overallPostAvg, 2) : '-'}</td>
+          <td style="text-align:center;">${rC.overallGain !== null ? `${rC.overallGain >= 0 ? '+' : ''}${fmtFixed(rC.overallGain, 2)}` : '-'}</td>
+        </tr>
+      `;
+
+    const stuRows = rC.combinedStudents.map((st, idx) => {
+      const seatNo = st.studentNo || (idx + 1);
+      if (isSingle) {
+        const m = isPostOnly ? st.post : st.pre;
+        const sumV = isPostOnly ? st.postSum : st.preSum;
+        const avgV = isPostOnly ? st.postAvg : st.preAvg;
+        return `
+          <tr>
+            <td style="text-align:center;font-weight:700;">${escHtml(seatNo)}</td>
+            <td>${escHtml(st.studentName)}</td>
+            ${COMBINED_4_SUBJECTS_.map(s => `<td style="text-align:center;">${hasFiniteNumber(m[s.code]) ? fmtFixed(m[s.code], 2) : '-'}</td>`).join('')}
+            <td style="text-align:center;font-weight:700;">${sumV !== null ? fmtFixed(sumV, 2) : '-'}</td>
+            <td style="text-align:center;font-weight:700;">${avgV !== null ? fmtFixed(avgV, 2) : '-'}</td>
+          </tr>
+        `;
+      }
+      return `
+        <tr>
+          <td style="text-align:center;font-weight:700;">${escHtml(seatNo)}</td>
+          <td>${escHtml(st.studentName)}</td>
+          <td style="text-align:center;">${st.preSum !== null ? fmtFixed(st.preSum, 2) : '-'}</td>
+          <td style="text-align:center;font-weight:700;">${st.preAvg !== null ? fmtFixed(st.preAvg, 2) : '-'}</td>
+          <td style="text-align:center;">${st.postSum !== null ? fmtFixed(st.postSum, 2) : '-'}</td>
+          <td style="text-align:center;font-weight:700;">${st.postAvg !== null ? fmtFixed(st.postAvg, 2) : '-'}</td>
+          <td style="text-align:center;font-weight:700;">${st.avgGain !== null ? `${st.avgGain >= 0 ? '+' : ''}${fmtFixed(st.avgGain, 2)}` : '-'}</td>
+        </tr>
+      `;
+    }).join('');
+
+    const stuFooterRow = isSingle
+      ? `
+        <tr style="background:#f1f5f9;font-weight:700;">
+          <td colspan="2" style="text-align:right;">ค่าเฉลี่ยรวมทั้งโรงเรียน</td>
+          ${rC.subjectSummaries.map(s => `<td style="text-align:center;">${(isPostOnly ? s.postAvg : s.preAvg) !== null ? fmtFixed(isPostOnly ? s.postAvg : s.preAvg, 2) : '-'}</td>`).join('')}
+          <td style="text-align:center;">${ovSumSingle !== null ? fmtFixed(ovSumSingle, 2) : '-'}</td>
+          <td style="text-align:center;">${ovAvgSingle !== null ? fmtFixed(ovAvgSingle, 2) : '-'}</td>
+        </tr>
+      `
+      : `
+        <tr style="background:#f1f5f9;font-weight:700;">
+          <td colspan="2" style="text-align:right;">ค่าเฉลี่ยรวมทั้งโรงเรียน</td>
+          <td style="text-align:center;">${rC.overallPreSumAvg !== null ? fmtFixed(rC.overallPreSumAvg, 2) : '-'}</td>
+          <td style="text-align:center;">${rC.overallPreAvg !== null ? fmtFixed(rC.overallPreAvg, 2) : '-'}</td>
+          <td style="text-align:center;">${rC.overallPostSumAvg !== null ? fmtFixed(rC.overallPostSumAvg, 2) : '-'}</td>
+          <td style="text-align:center;">${rC.overallPostAvg !== null ? fmtFixed(rC.overallPostAvg, 2) : '-'}</td>
+          <td style="text-align:center;">${rC.overallGain !== null ? `${rC.overallGain >= 0 ? '+' : ''}${fmtFixed(rC.overallGain, 2)}` : '-'}</td>
+        </tr>
+      `;
+
+    const reporterName = (STATE.user && STATE.user.name) ? STATE.user.name : '......................................................';
+    const reportDateTxt = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    return `
+      <div style="text-align:center;font-weight:700;font-size:19pt;line-height:1.25;">${escHtml(roundTitle)}</div>
+      <div style="text-align:center;font-weight:700;font-size:16pt;margin-top:2pt;">โครงการยกระดับผลสัมฤทธิ์ผลการทดสอบทางการศึกษาระดับชาติขั้นพื้นฐาน (O-NET)</div>
+      <div style="text-align:center;font-weight:700;font-size:16.5pt;margin-bottom:10pt;">สรุปรวมทั้ง 4 รายวิชาหลัก | ${escHtml(schoolTitle)}</div>
+
+      <p style="text-indent:1.25cm;text-align:justify;margin-bottom:10pt;">${thaiWrapText_(introText)}</p>
+
+      <div class="print3x-heading" style="font-weight:700;font-size:16pt;margin-top:6pt;">1. สรุปคะแนนเฉลี่ยจำแนกรายวิชาทั้ง 4 วิชา และคะแนนเฉลี่ยรวม (${isSingle ? escHtml(roundShort) : 'Pre vs Post'})</div>
+      <table class="doc-table">
+        <thead>
+          <tr>
+            <th style="width:8%;">ที่</th>
+            <th style="width:36%;">รายวิชา</th>
+            ${isSingle
+              ? '<th style="width:14%;">เข้าสอบ (คน)</th><th style="width:20%;">คะแนนเฉลี่ย (/100)</th><th style="width:22%;">สูงสุด / ต่ำสุด</th>'
+              : '<th style="width:20%;">เฉลี่ย Pre O-NET</th><th style="width:20%;">เฉลี่ย Post O-NET</th><th style="width:16%;">พัฒนาการ (Gain)</th>'}
+          </tr>
+        </thead>
+        <tbody>
+          ${subSummaryRows}
+          ${subFooterRow}
+        </tbody>
+      </table>
+
+      <div class="print3x-heading" style="font-weight:700;font-size:16pt;margin-top:12pt;">2. สรุปคะแนนรวม 4 วิชา และคะแนนเฉลี่ยรายบุคคล เรียงตามเลขที่ (${isSingle ? escHtml(roundShort) : 'Pre vs Post'})</div>
+      <table class="doc-table">
+        <thead>
+          <tr>
+            <th style="width:7%;">เลขที่</th>
+            <th style="width:${isSingle ? '29%' : '33%'};">ชื่อ - นามสกุลนักเรียน</th>
+            ${isSingle
+              ? '<th style="width:10%;">คณิต (64)</th><th style="width:10%;">ไทย (61)</th><th style="width:10%;">วิทย์ (65)</th><th style="width:10%;">อังกฤษ (63)</th><th style="width:12%;">รวม (/400)</th><th style="width:12%;">เฉลี่ย (/100)</th>'
+              : '<th style="width:12%;">รวม Pre</th><th style="width:12%;">เฉลี่ย Pre</th><th style="width:12%;">รวม Post</th><th style="width:12%;">เฉลี่ย Post</th><th style="width:12%;">Gain</th>'}
+          </tr>
+        </thead>
+        <tbody>
+          ${stuRows || `<tr><td colspan="${isSingle ? 8 : 7}" style="text-align:center;">ยังไม่มีข้อมูลคะแนนรายบุคคล</td></tr>`}
+          ${rC.combinedStudents.length ? stuFooterRow : ''}
+        </tbody>
+      </table>
+
+      <div class="print3x-signature-block" style="margin-top:24pt;text-align:right;font-size:16pt;">
+        <div>ลงชื่อ .......................................................... ผู้รายงานผล</div>
+        <div>(${escHtml(reporterName)})</div>
+        <div>วันที่พิมพ์รายงาน: ${escHtml(reportDateTxt)}</div>
+      </div>
+    `;
+  }
+
   async function loadSchoolAnalyticsReport() {
     const schoolId = document.getElementById('repSchoolId').value;
     const subjectCode = document.getElementById('repSubjectCode').value;
     const modeEl = document.getElementById('repReportMode');
     const reportMode = (modeEl && modeEl.value) || 'PRE_ONLY';
+    if (subjectCode === 'ALL_4') {
+      return loadCombined4SchoolAnalyticsReport_(schoolId, reportMode);
+    }
     const detailRound = reportMode === 'POST_ONLY' ? 'POST' : 'PRE';
 
     const promises = [callGas('apiGetSchoolAnalytics', { schoolId, subjectCode })];
