@@ -11512,10 +11512,47 @@
             class="gw-input mt-2 !py-1.5 text-sm font-bold gw-tabular">`;
         }
       } else if (it.itemType === 'ESSAY') {
-        controlHtml = `<input type="number" id="ansInp_${it.itemNo}" value="${escHtml(savedVal)}" min="0" max="${it.weight}" step="0.5" placeholder="กรอกคะแนนอัตนัย 0 ถึง ${it.weight}"
-          onfocus="focusGradingItem(${it.itemNo}, false)"
-          oninput="onGradeTextAnswerInput(${it.itemNo}, this.value)"
-          class="gw-input mt-2 !py-1.5 text-sm font-bold gw-tabular">`;
+        const curNum = savedVal !== '' && !isNaN(Number(savedVal)) ? Number(savedVal) : '';
+        if (subjectCode === '61' && Number(it.itemNo) === 22) {
+          controlHtml = `<div class="mt-2 space-y-1.5 text-xs">
+            <div class="text-[11px] font-semibold opacity-85">เกณฑ์รูบริก สทศ. 3 ด้าน (รวมอัตโนมัติ เต็ม 15 คะแนน)</div>
+            <div class="grid grid-cols-1 gap-1.5">
+              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border" style="background: var(--gw-input-bg); border-color: var(--gw-line);">
+                <span class="font-semibold">1. สาระสำคัญครบ 3 ประเด็น (0–6)</span>
+                <input type="number" id="ansEssay_${it.itemNo}_1" min="0" max="6" step="0.5" placeholder="0-6"
+                  onfocus="focusGradingItem(${it.itemNo}, false)"
+                  oninput="onGradeEssayRubricInput(${it.itemNo})"
+                  class="gw-input !w-20 !py-1 text-center text-xs font-bold gw-tabular">
+              </div>
+              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border" style="background: var(--gw-input-bg); border-color: var(--gw-line);">
+                <span class="font-semibold">2. ภาษามาตรฐาน/สะกดคำ (0–5)</span>
+                <input type="number" id="ansEssay_${it.itemNo}_2" min="0" max="5" step="0.5" placeholder="0-5"
+                  onfocus="focusGradingItem(${it.itemNo}, false)"
+                  oninput="onGradeEssayRubricInput(${it.itemNo})"
+                  class="gw-input !w-20 !py-1 text-center text-xs font-bold gw-tabular">
+              </div>
+              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border" style="background: var(--gw-input-bg); border-color: var(--gw-line);">
+                <span class="font-semibold">3. เรียบเรียงกระชับ ≤3 บรรทัด (0–4)</span>
+                <input type="number" id="ansEssay_${it.itemNo}_3" min="0" max="4" step="0.5" placeholder="0-4"
+                  onfocus="focusGradingItem(${it.itemNo}, false)"
+                  oninput="onGradeEssayRubricInput(${it.itemNo})"
+                  class="gw-input !w-20 !py-1 text-center text-xs font-bold gw-tabular">
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border font-bold" style="background: var(--gw-accent-soft); border-color: var(--gw-accent); color: var(--gw-accent);">
+              <span>รวมคะแนนข้อ 22 (เต็ม 15):</span>
+              <input type="number" id="ansInp_${it.itemNo}" value="${escHtml(curNum)}" min="0" max="${it.weight}" step="0.5" placeholder="0-15"
+                onfocus="focusGradingItem(${it.itemNo}, false)"
+                oninput="onGradeTextAnswerInput(${it.itemNo}, this.value)"
+                class="gw-input !w-24 !py-1 text-center text-sm font-bold gw-tabular bg-white">
+            </div>
+          </div>`;
+        } else {
+          controlHtml = `<input type="number" id="ansInp_${it.itemNo}" value="${escHtml(savedVal)}" min="0" max="${it.weight}" step="0.5" placeholder="กรอกคะแนนอัตนัย 0 ถึง ${it.weight}"
+            onfocus="focusGradingItem(${it.itemNo}, false)"
+            oninput="onGradeTextAnswerInput(${it.itemNo}, this.value)"
+            class="gw-input mt-2 !py-1.5 text-sm font-bold gw-tabular">`;
+        }
       } else if (it.itemType === 'COMPLEX_MC') {
         const cmxParts = savedVal ? savedVal.split('|') : [];
         controlHtml = `<div class="mt-2 space-y-1.5 text-xs">
@@ -11603,6 +11640,24 @@
     }
     STATE.gradingDirty = true;
     updateGradingCounters();
+  }
+
+  function onGradeEssayRubricInput(itemNo) {
+    const e1 = document.getElementById(`ansEssay_${itemNo}_1`);
+    const e2 = document.getElementById(`ansEssay_${itemNo}_2`);
+    const e3 = document.getElementById(`ansEssay_${itemNo}_3`);
+    const totalEl = document.getElementById(`ansInp_${itemNo}`);
+    const r1 = e1 && e1.value !== '' ? Math.max(0, Math.min(6, Number(e1.value))) : null;
+    const r2 = e2 && e2.value !== '' ? Math.max(0, Math.min(5, Number(e2.value))) : null;
+    const r3 = e3 && e3.value !== '' ? Math.max(0, Math.min(4, Number(e3.value))) : null;
+    if (r1 === null && r2 === null && r3 === null) {
+      if (totalEl) totalEl.value = '';
+      onGradeTextAnswerInput(itemNo, '');
+      return;
+    }
+    const sum = Math.min(15, Math.round(((r1 || 0) + (r2 || 0) + (r3 || 0)) * 100) / 100);
+    if (totalEl) totalEl.value = String(sum);
+    onGradeTextAnswerInput(itemNo, String(sum));
   }
 
   function onGradeDualOrderInput(itemNo) {
@@ -11866,29 +11921,98 @@
     }
   }
 
-  function computeStudentDiagnosticsFromSaved_(savedRec, fallbackItems) {
-    if (!savedRec) return { strong: [], weak: [], hasDetail: false };
-    let itemResults = [];
-    try {
-      if (savedRec.itemResultsJson) {
-        itemResults = JSON.parse(savedRec.itemResultsJson);
-      } else if (Array.isArray(savedRec.itemResults)) {
-        itemResults = savedRec.itemResults;
+  const VERIFIED_DIAG_KEYS_2569 = {
+    PRE_61:  { 1:'1',2:'1',3:'1',4:'2',5:'2',6:'2',7:'2',8:'2',9:'2',10:'3',11:'3',12:'1',13:'2',14:'3',15:'4',16:'2',17:'1',18:'2',19:'2',20:'1',21:'5-1-4-10-8-3-2-9-6-7|7-10-6-2-13-5-1-4-8-12-11-3-9',22:'15' },
+    POST_61: { 1:'3',2:'4',3:'2',4:'1',5:'3',6:'1',7:'4',8:'2',9:'3',10:'1',11:'4',12:'2',13:'3',14:'1',15:'2',16:'4',17:'3',18:'1',19:'4',20:'2',21:'10-4-6-1-5-7-9-2-3-8|6-10-4-11-7-12-2-1-8-9-5-13-3',22:'15' },
+    PRE_64:  { 1:'3',2:'2',3:'2',4:'3',5:'1',6:'1',7:'4',8:'1',9:'3',10:'1',11:'1',12:'18',13:'500',14:'154',15:'224' },
+    POST_64: { 1:'3',2:'2',3:'1',4:'3',5:'4',6:'3',7:'2',8:'1',9:'2',10:'4',11:'1',12:'192',13:'600',14:'616',15:'125' },
+    PRE_65:  { 1:'2',2:'1',3:'1',4:'2',5:'4',6:'4',7:'4',8:'2',9:'2',10:'4',11:'3',12:'2',13:'2',14:'1',15:'2',16:'3',17:'2',18:'3',19:'ใช่|ไม่ใช่|ใช่',20:'ไม่ใช่|ใช่|ใช่' },
+    POST_65: { 1:'2',2:'2',3:'3',4:'2',5:'2',6:'1',7:'4',8:'1',9:'2',10:'3',11:'3',12:'2',13:'3',14:'4',15:'4',16:'4',17:'1',18:'2',19:'ใช่|ไม่ใช่|ใช่',20:'ใช่|ใช่|ไม่ใช่' },
+    PRE_63:  { 1:'1',2:'1',3:'1',4:'3',5:'2',6:'4',7:'3',8:'1',9:'2',10:'3',11:'3',12:'2',13:'2',14:'3',15:'2',16:'3',17:'3',18:'2',19:'4',20:'2',21:'2',22:'3',23:'2',24:'3',25:'3',26:'2',27:'1',28:'2',29:'2',30:'3',31:'1',32:'4' },
+    POST_63: { 1:'2',2:'4',3:'3',4:'1',5:'4',6:'2',7:'1',8:'3',9:'4',10:'2',11:'1',12:'3',13:'4',14:'1',15:'3',16:'2',17:'4',18:'1',19:'3',20:'4',21:'1',22:'2',23:'4',24:'2',25:'1',26:'3',27:'2',28:'4',29:'3',30:'1',31:'2',32:'3' }
+  };
+
+  function gradeItemClientForDiag_(it, rawAns, keyVal) {
+    const weight = Number(it.weight || 0);
+    const ansStr = String(rawAns == null ? '' : rawAns).trim();
+    const keyStr = String(keyVal == null ? '' : keyVal).trim();
+    const t = String(it.itemType || 'MC4').toUpperCase();
+    let earned = 0;
+    if (t === 'MC4') {
+      if (ansStr !== '' && ansStr.toUpperCase() === keyStr.toUpperCase()) earned = weight;
+    } else if (t === 'NUMERIC') {
+      const a = Number(ansStr.replace(/,/g, ''));
+      const k = Number(keyStr.replace(/,/g, ''));
+      if (ansStr !== '' && Number.isFinite(a) && Number.isFinite(k) && Math.abs(a - k) < 1e-6) earned = weight;
+    } else if (t === 'ESSAY') {
+      const a = Number(ansStr);
+      if (ansStr !== '' && Number.isFinite(a)) earned = Math.max(0, Math.min(weight, a));
+    } else if (t === 'ORDER') {
+      const normSeq = s => (String(s || '').match(/[0-9A-Za-zก-ฮ]+/g) || []).join('-');
+      const kParts = keyStr.split('|').map(normSeq).filter(Boolean);
+      const aParts = ansStr.split('|').map(normSeq);
+      if (kParts.length >= 2) {
+        const w1 = Math.round(weight * 0.4 * 100) / 100;
+        const w2 = Math.round((weight - w1) * 100) / 100;
+        earned = (aParts[0] === kParts[0] ? w1 : 0) + (aParts[1] === kParts[1] ? w2 : 0);
+      } else if (normSeq(ansStr) && normSeq(ansStr) === normSeq(keyStr)) {
+        earned = weight;
       }
-    } catch (e) {}
-    if (!Array.isArray(itemResults) || !itemResults.length) {
-      return { strong: [], weak: [], hasDetail: false };
+    } else if (t === 'COMPLEX_MC') {
+      const normC = s => String(s || '').split(/[|,;/]+/).map(p => {
+        const x = p.trim().toUpperCase();
+        if (['ใช่','Y','YES','T','TRUE','1','ถูก'].includes(x)) return 'Y';
+        if (['ไม่ใช่','N','NO','F','FALSE','2','0','ผิด'].includes(x)) return 'N';
+        return x;
+      }).filter(Boolean);
+      const ap = normC(ansStr);
+      const kp = normC(keyStr);
+      if (kp.length === 3 && ap.length === 3) {
+        let m = 0;
+        for (let i = 0; i < 3; i++) if (ap[i] === kp[i]) m++;
+        earned = m === 3 ? weight : (m === 2 ? Math.round(weight * 0.5 * 100) / 100 : 0);
+      }
     }
+    const isCorrect = weight > 0 && earned >= weight * 0.5;
+    return {
+      itemNo: Number(it.itemNo),
+      indicatorCode: String(it.indicatorCode || '').trim(),
+      strandNo: it.strandNo || '',
+      itemType: t,
+      studentAns: ansStr || '-',
+      correctKey: keyStr || '-',
+      earned: Math.round(earned * 1000) / 1000,
+      max: weight,
+      isCorrect
+    };
+  }
+
+  function computeStudentDiagnosticsFromSaved_(savedRec, fallbackItems, round, subjectCode) {
+    if (!savedRec) return { strong: [], weak: [], itemDetails: [], hasDetail: false };
+    let answersObj = savedRec.answers || null;
+    if (!answersObj && savedRec.answersJson) {
+      try { answersObj = JSON.parse(savedRec.answersJson); } catch (e) {}
+    }
+    const keyTable = VERIFIED_DIAG_KEYS_2569[`${round}_${subjectCode}`] || {};
+    const items = (fallbackItems || []).slice().sort((a, b) => Number(a.itemNo) - Number(b.itemNo));
+    if (!answersObj || !items.length) {
+      return { strong: [], weak: [], itemDetails: [], hasDetail: false };
+    }
+
+    const itemDetails = items.map(it => {
+      const rawAns = answersObj[it.itemNo] !== undefined ? answersObj[it.itemNo] : answersObj[String(it.itemNo)];
+      const kVal = it.correctKey || keyTable[it.itemNo] || '';
+      return gradeItemClientForDiag_(it, rawAns, kVal);
+    });
+
     const indAcc = {};
-    itemResults.forEach(ir => {
-      const code = String(ir.indicatorCode || '').trim() || (() => {
-        const hit = (fallbackItems || []).find(x => Number(x.itemNo) === Number(ir.itemNo));
-        return hit ? String(hit.indicatorCode || '').trim() : '';
-      })();
+    itemDetails.forEach(ir => {
+      const code = ir.indicatorCode;
       if (!code) return;
-      if (!indAcc[code]) indAcc[code] = { code, earned: 0, max: 0 };
+      if (!indAcc[code]) indAcc[code] = { code, strandNo: ir.strandNo, earned: 0, max: 0, items: [] };
       indAcc[code].earned += Number(ir.earned || 0);
       indAcc[code].max += Number(ir.max || 0);
+      indAcc[code].items.push(ir.itemNo);
     });
     const strong = [];
     const weak = [];
@@ -11897,7 +12021,132 @@
       if (pct >= 50) strong.push(v.code);
       else weak.push(v.code);
     });
-    return { strong, weak, hasDetail: true };
+    return { strong, weak, itemDetails, hasDetail: true };
+  }
+
+  function openStudentDiagnosticCardModal_(studentId) {
+    const p = STATE.lastAnalyticsPayload;
+    if (!p || !p.r || !Array.isArray(p.r.allStudents)) return;
+    const st = p.r.allStudents.find(x => String(x.studentId) === String(studentId));
+    if (!st) return;
+
+    const mode = p.reportMode || 'PRE_ONLY';
+    const isPost = mode === 'POST_ONLY';
+    const roundLabel = isPost ? 'Post O-NET (หลังติว)' : 'Pre O-NET (ก่อนติว)';
+    const scoreVal = isPost ? st.postScore : st.preScore;
+    const numScore = hasFiniteNumber(scoreVal) ? Number(scoreVal) : null;
+    const levelTxt = numScore === null ? 'ยังไม่ได้สอบ' : (numScore >= 70 ? 'ดีมาก (≥70)' : (numScore >= 50 ? 'ผ่านเกณฑ์ (50–69.99)' : 'ควรเสริมเข้ม (<50)'));
+    const levelColor = numScore === null ? '#475569' : (numScore >= 70 ? '#047857' : (numScore >= 50 ? '#0369a1' : '#be123c'));
+
+    const indDesc = code => {
+      const hit = (STATE.blueprint || []).find(b => String(b.subjectCode) === String(p.subjectCode) && String(b.indicatorCode || '').trim() === String(code || '').trim());
+      return hit && hit.indicatorDesc ? hit.indicatorDesc : '';
+    };
+
+    const strongListHtml = (st.strongIndicators && st.strongIndicators.length)
+      ? st.strongIndicators.map(c => `<div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs"><b class="text-emerald-800">✓ ${escHtml(c)}</b>${indDesc(c) ? `<div class="text-[11px] text-emerald-900/80 mt-0.5">${escHtml(indDesc(c))}</div>` : ''}</div>`).join('')
+      : '<div class="text-xs opacity-70">ยังไม่มีตัวชี้วัดที่ผ่านเกณฑ์ ≥50%</div>';
+
+    const weakListHtml = (st.weakIndicators && st.weakIndicators.length)
+      ? st.weakIndicators.map(c => `<div class="p-2 rounded-lg bg-rose-50 border border-rose-200 text-xs"><b class="text-rose-800">! ${escHtml(c)}</b>${indDesc(c) ? `<div class="text-[11px] text-rose-900/80 mt-0.5">${escHtml(indDesc(c))}</div>` : ''}</div>`).join('')
+      : (st.hasDiagDetail ? '<div class="text-xs font-bold text-emerald-700">ผ่านครบทุกตัวชี้วัด ✓</div>' : '<div class="text-xs opacity-70">ไม่มีข้อมูลคำตอบรายข้อ</div>');
+
+    const itemRowsHtml = (st.itemDetails || []).map(d => `
+      <tr class="border-b border-slate-200">
+        <td class="py-1.5 px-2 text-center font-bold">${d.itemNo}</td>
+        <td class="py-1.5 px-2 font-semibold">${escHtml(d.indicatorCode)}</td>
+        <td class="py-1.5 px-2 text-center font-bold">${escHtml(d.studentAns)}</td>
+        <td class="py-1.5 px-2 text-center font-bold text-emerald-700">${escHtml(d.correctKey)}</td>
+        <td class="py-1.5 px-2 text-center font-bold" style="color:${d.isCorrect ? '#047857' : '#be123c'};">${d.isCorrect ? '✓' : '✗'} ${fmtFixed(d.earned, 2)}/${d.max}</td>
+      </tr>
+    `).join('');
+
+    const printCardHtml = `
+      <div style="text-align:center;font-size:19pt;font-weight:700;">บัตรวิเคราะห์ผลสัมฤทธิ์รายบุคคล (${escHtml(roundLabel)})</div>
+      <div style="text-align:center;font-size:15.5pt;font-weight:700;margin-bottom:8pt;">รายวิชา${escHtml(p.subjectName)} (${escHtml(p.subjectCode)}) | ${escHtml(p.schoolTitle)}</div>
+      <table>
+        <tbody>
+          <tr><td style="font-weight:700;width:28%;background:#f8fafc;">เลขที่ / ชื่อ-นามสกุล</td><td style="font-weight:700;">เลขที่ ${escHtml(st.studentNo || '-')} ${escHtml(st.studentName || st.studentId)}</td></tr>
+          <tr><td style="font-weight:700;background:#f8fafc;">คะแนนที่ได้ / ระดับผล</td><td style="font-weight:700;">${fmtFixed(scoreVal, 2, '-')} / 100 คะแนน (${escHtml(levelTxt)})</td></tr>
+          <tr><td style="font-weight:700;background:#ecfdf5;">จุดเด่น (ทำได้ ≥50%)</td><td>${(st.strongIndicators && st.strongIndicators.length) ? escHtml(st.strongIndicators.join(', ')) : 'ยังไม่มีตัวชี้วัดที่ผ่านเกณฑ์'}</td></tr>
+          <tr><td style="font-weight:700;background:#fff1f2;">จุดควรพัฒนา (&lt;50%)</td><td>${(st.weakIndicators && st.weakIndicators.length) ? escHtml(st.weakIndicators.join(', ')) : (st.hasDiagDetail ? 'ผ่านครบทุกตัวชี้วัด' : '-')}</td></tr>
+        </tbody>
+      </table>
+      <div class="print3x-heading" style="font-size:16pt;font-weight:700;margin-top:8pt;">รายละเอียดผลการตรวจรายข้อ</div>
+      <table>
+        <thead><tr><th style="width:10%;">ข้อ</th><th style="width:26%;">ตัวชี้วัด</th><th style="width:22%;">คำตอบนักเรียน</th><th style="width:22%;">เฉลย</th><th style="width:20%;">คะแนนที่ได้</th></tr></thead>
+        <tbody>${(st.itemDetails || []).map(d => `<tr><td style="text-align:center;">${d.itemNo}</td><td>${escHtml(d.indicatorCode)}</td><td style="text-align:center;">${escHtml(d.studentAns)}</td><td style="text-align:center;font-weight:700;">${escHtml(d.correctKey)}</td><td style="text-align:center;font-weight:700;">${d.isCorrect ? 'ถูก' : 'ผิด'} (${fmtFixed(d.earned, 2)}/${d.max})</td></tr>`).join('') || '<tr><td colspan="5" style="text-align:center;">ไม่มีข้อมูลรายข้อ</td></tr>'}</tbody>
+      </table>
+    `;
+    STATE.lastStudentDiagPrintHtml = printCardHtml;
+    STATE.lastStudentDiagPrintTitle = `บัตรวิเคราะห์รายบุคคล_${st.studentName || st.studentId}_${p.subjectName}`;
+
+    let ov = document.getElementById('studentDiagCardOverlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'studentDiagCardOverlay';
+      ov.className = 'no-print fixed inset-0 z-[9999] overflow-y-auto bg-slate-900/75 p-4 pb-16 flex flex-col items-center';
+      document.body.appendChild(ov);
+    }
+    ov.innerHTML = `
+      <div class="w-full max-w-3xl shrink-0 bg-white text-slate-900 rounded-2xl shadow-2xl overflow-hidden my-auto">
+        <div class="px-5 py-3.5 bg-emerald-900 text-white flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs opacity-80">บัตรวิเคราะห์ผลรายบุคคล • ${escHtml(p.subjectName)} (${escHtml(roundLabel)})</div>
+            <div class="text-base sm:text-lg font-bold">เลขที่ ${escHtml(st.studentNo || '-')} ${escHtml(st.studentName || st.studentId)}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="print3xPopoutA4_(STATE.lastStudentDiagPrintTitle, STATE.lastStudentDiagPrintHtml, 'officialReport')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold">🖨️ พิมพ์การ์ด A4</button>
+            <button type="button" onclick="document.getElementById('studentDiagCardOverlay').remove()" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">✕ ปิด</button>
+          </div>
+        </div>
+        <div class="p-5 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+              <div class="text-[11px] font-bold text-slate-500">คะแนนรวม (${escHtml(roundLabel)})</div>
+              <div class="text-2xl font-bold mt-0.5" style="color:${levelColor};">${fmtFixed(scoreVal, 2, '-')} <span class="text-sm font-normal text-slate-500">/ 100</span></div>
+            </div>
+            <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+              <div class="text-[11px] font-bold text-slate-500">ระดับผลการประเมิน</div>
+              <div class="text-base font-bold mt-1" style="color:${levelColor};">${escHtml(levelTxt)}</div>
+            </div>
+            <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+              <div class="text-[11px] font-bold text-slate-500">สรุปตัวชี้วัด (ทำได้ / ควรเสริม)</div>
+              <div class="text-lg font-bold mt-0.5"><span class="text-emerald-700">${(st.strongIndicators || []).length}</span> / <span class="text-rose-700">${(st.weakIndicators || []).length}</span> ตัวชี้วัด</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold text-emerald-800">🟢 จุดเด่น — ตัวชี้วัดที่ทำได้ (≥50%)</div>
+              <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">${strongListHtml}</div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold text-rose-800">🔴 จุดควรพัฒนา — ตัวชี้วัดที่ควรติวเสริม (&lt;50%)</div>
+              <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">${weakListHtml}</div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-slate-700">📋 ผลการตรวจรายข้อ (คำตอบนักเรียน เทียบ เฉลยจริง)</div>
+            <div class="overflow-x-auto max-h-64 overflow-y-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-xs border-collapse">
+                <thead class="sticky top-0 bg-slate-100">
+                  <tr>
+                    <th class="py-1.5 px-2 text-center w-12">ข้อ</th>
+                    <th class="py-1.5 px-2 text-left">ตัวชี้วัด</th>
+                    <th class="py-1.5 px-2 text-center">นักเรียนตอบ</th>
+                    <th class="py-1.5 px-2 text-center">เฉลย</th>
+                    <th class="py-1.5 px-2 text-center">ผล / คะแนน</th>
+                  </tr>
+                </thead>
+                <tbody>${itemRowsHtml || '<tr><td colspan="5" class="py-4 text-center opacity-70">ยังไม่มีรายละเอียดคำตอบรายข้อ</td></tr>'}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   function renderAnalyticsIndividualPanel_(studentsSorted, mode, roundTitle) {
@@ -11926,18 +12175,21 @@
             : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">ควรเสริมเข้ม</span>'));
       const strongHtml = (st.strongIndicators && st.strongIndicators.length)
         ? st.strongIndicators.map(c => `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10.5px] font-bold mr-1 mb-1">${escHtml(c)}</span>`).join('')
-        : '<span class="text-[11px] opacity-60">-</span>';
+        : (st.hasDiagDetail ? '<span class="text-[11px] opacity-60">ยังไม่มีข้อที่ผ่าน</span>' : '<span class="text-[11px] opacity-60">-</span>');
       const weakHtml = (st.weakIndicators && st.weakIndicators.length)
         ? st.weakIndicators.map(c => `<span class="inline-block px-1.5 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 text-[10.5px] font-bold mr-1 mb-1">${escHtml(c)}</span>`).join('')
-        : '<span class="text-[11px] text-emerald-700 font-bold">ผ่านครบทุกตัวชี้วัด ✓</span>';
+        : (st.hasDiagDetail ? '<span class="text-[11px] text-emerald-700 font-bold">ผ่านครบทุกตัวชี้วัด ✓</span>' : '<span class="text-[11px] opacity-60">เลือกดูรายโรงเรียน</span>');
       return `
-        <tr class="border-b" style="border-color: var(--gw-line);">
+        <tr onclick="openStudentDiagnosticCardModal_('${escHtml(st.studentId)}')" class="border-b cursor-pointer hover:bg-emerald-50/50 transition" style="border-color: var(--gw-line);">
           <td class="py-2 px-2 text-center font-bold gw-tabular">${escHtml(seatTxt)}</td>
           <td class="py-2 px-2 font-bold">${escHtml(st.studentName || st.studentId)}</td>
           <td class="py-2 px-2 text-center font-bold gw-tabular">${scoreDisplay}</td>
           <td class="py-2 px-2 text-center">${levelBadge}</td>
           <td class="py-2 px-2">${strongHtml}</td>
           <td class="py-2 px-2">${weakHtml}</td>
+          <td class="py-2 px-2 text-center">
+            <button type="button" onclick="event.stopPropagation(); openStudentDiagnosticCardModal_('${escHtml(st.studentId)}')" class="px-2 py-1 rounded-lg text-[11px] font-bold border whitespace-nowrap" style="border-color: var(--gw-accent); color: var(--gw-accent); background: var(--gw-accent-soft);">🔍 ดูการ์ด</button>
+          </td>
         </tr>
       `;
     }).join('');
@@ -11946,7 +12198,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style="border-color: var(--gw-line);">
         <div>
           <h3 class="text-sm sm:text-base font-bold">วิเคราะห์ผลรายบุคคล — เก่งตรงไหน / อ่อนตรงไหน (${escHtml(roundTitle)})</h3>
-          <p class="text-[11px]" style="color: var(--gw-muted);">เรียงตามเลขที่นักเรียน • แยกตัวชี้วัดที่ทำได้ (≥50%) และตัวชี้วัดที่ควรเสริมเข้ม (&lt;50%) รายคน</p>
+          <p class="text-[11px]" style="color: var(--gw-muted);">เรียงตามเลขที่นักเรียน • <b>คลิกที่ชื่อนักเรียนหรือปุ่ม "🔍 ดูการ์ด"</b> เพื่อเปิดการ์ดวิเคราะห์รายบุคคลและพิมพ์ A4</p>
         </div>
         <span class="px-2.5 py-1 rounded-full text-xs font-bold" style="background: var(--gw-accent-soft); color: var(--gw-accent);">ทั้งหมด ${studentsSorted.length} คน</span>
       </div>
@@ -11954,12 +12206,13 @@
         <table class="w-full text-xs border-collapse">
           <thead>
             <tr style="background: var(--gw-input-bg); border-bottom: 1.5px solid var(--gw-line);">
-              <th class="py-2 px-2 text-center w-14">เลขที่</th>
-              <th class="py-2 px-2 text-left min-w-[160px]">ชื่อ - นามสกุล</th>
+              <th class="py-2 px-2 text-center w-12">เลขที่</th>
+              <th class="py-2 px-2 text-left min-w-[155px]">ชื่อ - นามสกุล</th>
               <th class="py-2 px-2 text-center w-24">${scoreColLabel}</th>
               <th class="py-2 px-2 text-center w-24">ระดับผล</th>
               <th class="py-2 px-2 text-left">🟢 เก่ง / ทำได้ (≥50%)</th>
               <th class="py-2 px-2 text-left">🔴 อ่อน / ควรเสริม (&lt;50%)</th>
+              <th class="py-2 px-2 text-center w-20">รายละเอียด</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -12007,12 +12260,14 @@
     }
     const enrichedStudents = (r.allStudents || []).map((st, idx) => {
       const seatNo = seatById[String(st.studentId)] || Number(st.studentNo || 0) || (idx + 1);
-      const diag = computeStudentDiagnosticsFromSaved_(savedById[String(st.studentId)], fallbackItems);
+      const diag = computeStudentDiagnosticsFromSaved_(savedById[String(st.studentId)], fallbackItems, detailRound, subjectCode);
       return {
         ...st,
         studentNo: seatNo,
         strongIndicators: diag.strong,
-        weakIndicators: diag.weak
+        weakIndicators: diag.weak,
+        itemDetails: diag.itemDetails,
+        hasDiagDetail: diag.hasDetail
       };
     }).sort((a, b) => (Number(a.studentNo || 9999) - Number(b.studentNo || 9999)) || String(a.studentName || '').localeCompare(String(b.studentName || ''), 'th'));
 
@@ -12119,8 +12374,8 @@
       const seatNo = st.studentNo || (idx + 1);
       if (isSingle) {
         const sc = isPostOnly ? st.postScore : st.preScore;
-        const strongTxt = (st.strongIndicators && st.strongIndicators.length) ? st.strongIndicators.join(', ') : '-';
-        const weakTxt = (st.weakIndicators && st.weakIndicators.length) ? st.weakIndicators.join(', ') : 'ผ่านครบทุกตัวชี้วัด';
+        const strongTxt = (st.strongIndicators && st.strongIndicators.length) ? st.strongIndicators.join(', ') : (st.hasDiagDetail ? 'ยังไม่มีข้อที่ผ่าน' : '-');
+        const weakTxt = (st.weakIndicators && st.weakIndicators.length) ? st.weakIndicators.join(', ') : (st.hasDiagDetail ? 'ผ่านครบทุกตัวชี้วัด' : '-');
         return `
           <tr>
             <td style="text-align:center; font-weight:700;">${escHtml(seatNo)}</td>
