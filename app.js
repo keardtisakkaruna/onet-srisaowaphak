@@ -11514,35 +11514,87 @@
       } else if (it.itemType === 'ESSAY') {
         const curNum = savedVal !== '' && !isNaN(Number(savedVal)) ? Number(savedVal) : '';
         if (subjectCode === '61' && Number(it.itemNo) === 22) {
-          const savedRub = (STATE.currentAnswers && STATE.currentAnswers['22_rubric']) || {};
-          const v1 = savedRub.r1 !== undefined && savedRub.r1 !== null && savedRub.r1 !== '' ? savedRub.r1 : '';
-          const v2 = savedRub.r2 !== undefined && savedRub.r2 !== null && savedRub.r2 !== '' ? savedRub.r2 : '';
-          const v3 = savedRub.r3 !== undefined && savedRub.r3 !== null && savedRub.r3 !== '' ? savedRub.r3 : '';
-          controlHtml = `<div class="mt-2 space-y-1.5 text-xs">
-            <div class="text-[11px] font-semibold opacity-85">เกณฑ์รูบริก สทศ. 3 ด้าน (บันทึกแยกเกณฑ์ไว้ใช้วิเคราะห์เชิงลึก + บวกรวมอัตโนมัติ)</div>
-            <div class="grid grid-cols-1 gap-1.5">
-              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border" style="background: var(--gw-input-bg); border-color: var(--gw-line);">
-                <span class="font-semibold">1. สาระสำคัญครบ 3 ประเด็น (0–6)</span>
-                <input type="number" id="ansEssay_${it.itemNo}_1" value="${escHtml(v1)}" min="0" max="6" step="0.5" placeholder="0-6"
-                  onfocus="focusGradingItem(${it.itemNo}, false)"
-                  oninput="onGradeEssayRubricInput(${it.itemNo})"
+          const rub = (STATE.currentAnswers && STATE.currentAnswers['22_rubric']) || {};
+          const rv = k => (rub[k] !== undefined && rub[k] !== null && rub[k] !== '' ? String(rub[k]) : '');
+          const s1Sum = (Number(rv('c1_1') || 0) + Number(rv('c1_2') || 0));
+          const s2Sum = (Number(rv('c2_1') || 0) + Number(rv('c2_2') || 0) + Number(rv('c2_3') || 0));
+          const s3Sum = (Number(rv('c3_1') || 0) + Number(rv('c3_2') || 0) + Number(rv('c3_3') || 0));
+          controlHtml = `<div class="mt-2 space-y-2 text-xs">
+            <div class="text-[11px] font-semibold opacity-85">เกณฑ์ สทศ. แท้ 3 ด้าน 8 ข้อย่อย (1 + 7 + 7 = 15 คะแนน • เก็บแยกทุกเกณฑ์ไว้วิเคราะห์เชิงลึก)</div>
+
+            <div class="rounded-xl border p-2 space-y-1.5" style="background: var(--gw-input-bg); border-color: var(--gw-line);">
+              <div class="flex items-center justify-between font-bold text-[11px]" style="color: var(--gw-accent);">
+                <span>1. เขียนตรงตามคำสั่ง (1 คะแนน)</span>
+                <span id="ansEssaySub_${it.itemNo}_1" class="gw-tabular">${s1Sum}/1</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span>1.1 จำนวนบรรทัด (≤ 3 บรรทัด)</span>
+                <select id="ansEssay_${it.itemNo}_1_1" onfocus="focusGradingItem(${it.itemNo}, false)" onchange="onGradeEssayRubricInput(${it.itemNo})" class="gw-input !w-24 !py-1 text-center text-xs font-bold gw-tabular">
+                  <option value=""${rv('c1_1') === '' ? ' selected' : ''}>--</option>
+                  <option value="0.5"${rv('c1_1') === '0.5' ? ' selected' : ''}>0.5</option>
+                  <option value="0"${rv('c1_1') === '0' ? ' selected' : ''}>0</option>
+                </select>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span>1.2 ภาษาไทยมาตรฐาน (ไม่ใช้ภาษาถิ่น)</span>
+                <select id="ansEssay_${it.itemNo}_1_2" onfocus="focusGradingItem(${it.itemNo}, false)" onchange="onGradeEssayRubricInput(${it.itemNo})" class="gw-input !w-24 !py-1 text-center text-xs font-bold gw-tabular">
+                  <option value=""${rv('c1_2') === '' ? ' selected' : ''}>--</option>
+                  <option value="0.5"${rv('c1_2') === '0.5' ? ' selected' : ''}>0.5</option>
+                  <option value="0"${rv('c1_2') === '0' ? ' selected' : ''}>0</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="rounded-xl border p-2 space-y-1.5" style="background: var(--gw-input-bg); border-color: var(--gw-line);">
+              <div class="flex items-center justify-between font-bold text-[11px]" style="color: var(--gw-accent);">
+                <span>2. เนื้อหา (7 คะแนน)</span>
+                <span id="ansEssaySub_${it.itemNo}_2" class="gw-tabular">${s2Sum}/7</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span>2.1 ประเด็นสำคัญครบถ้วน (0–4)</span>
+                <input type="number" id="ansEssay_${it.itemNo}_2_1" value="${escHtml(rv('c2_1'))}" min="0" max="4" step="0.5" placeholder="0-4"
+                  onfocus="focusGradingItem(${it.itemNo}, false)" oninput="onGradeEssayRubricInput(${it.itemNo})"
                   class="gw-input !w-20 !py-1 text-center text-xs font-bold gw-tabular">
               </div>
-              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border" style="background: var(--gw-input-bg); border-color: var(--gw-line);">
-                <span class="font-semibold">2. ภาษามาตรฐาน/สะกดคำ (0–5)</span>
-                <input type="number" id="ansEssay_${it.itemNo}_2" value="${escHtml(v2)}" min="0" max="5" step="0.5" placeholder="0-5"
-                  onfocus="focusGradingItem(${it.itemNo}, false)"
-                  oninput="onGradeEssayRubricInput(${it.itemNo})"
+              <div class="flex items-center justify-between gap-2">
+                <span>2.2 เรียงลำดับ/เชื่อมโยงความคิด (0–1)</span>
+                <input type="number" id="ansEssay_${it.itemNo}_2_2" value="${escHtml(rv('c2_2'))}" min="0" max="1" step="0.5" placeholder="0-1"
+                  onfocus="focusGradingItem(${it.itemNo}, false)" oninput="onGradeEssayRubricInput(${it.itemNo})"
                   class="gw-input !w-20 !py-1 text-center text-xs font-bold gw-tabular">
               </div>
-              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border" style="background: var(--gw-input-bg); border-color: var(--gw-line);">
-                <span class="font-semibold">3. เรียบเรียงกระชับ ≤3 บรรทัด (0–4)</span>
-                <input type="number" id="ansEssay_${it.itemNo}_3" value="${escHtml(v3)}" min="0" max="4" step="0.5" placeholder="0-4"
-                  onfocus="focusGradingItem(${it.itemNo}, false)"
-                  oninput="onGradeEssayRubricInput(${it.itemNo})"
+              <div class="flex items-center justify-between gap-2">
+                <span>2.3 กลวิธีสรุปความ (0–2)</span>
+                <input type="number" id="ansEssay_${it.itemNo}_2_3" value="${escHtml(rv('c2_3'))}" min="0" max="2" step="0.5" placeholder="0-2"
+                  onfocus="focusGradingItem(${it.itemNo}, false)" oninput="onGradeEssayRubricInput(${it.itemNo})"
                   class="gw-input !w-20 !py-1 text-center text-xs font-bold gw-tabular">
               </div>
             </div>
+
+            <div class="rounded-xl border p-2 space-y-1.5" style="background: var(--gw-input-bg); border-color: var(--gw-line);">
+              <div class="flex items-center justify-between font-bold text-[11px]" style="color: var(--gw-accent);">
+                <span>3. ภาษา (7 คะแนน)</span>
+                <span id="ansEssaySub_${it.itemNo}_3" class="gw-tabular">${s3Sum}/7</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span>3.1 สะกดคำ ไม้ยมก คำย่อ (0–3)</span>
+                <input type="number" id="ansEssay_${it.itemNo}_3_1" value="${escHtml(rv('c3_1'))}" min="0" max="3" step="0.5" placeholder="0-3"
+                  onfocus="focusGradingItem(${it.itemNo}, false)" oninput="onGradeEssayRubricInput(${it.itemNo})"
+                  class="gw-input !w-20 !py-1 text-center text-xs font-bold gw-tabular">
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span>3.2 การใช้คำ/ถ้อยคำสำนวน (0–2)</span>
+                <input type="number" id="ansEssay_${it.itemNo}_3_2" value="${escHtml(rv('c3_2'))}" min="0" max="2" step="0.5" placeholder="0-2"
+                  onfocus="focusGradingItem(${it.itemNo}, false)" oninput="onGradeEssayRubricInput(${it.itemNo})"
+                  class="gw-input !w-20 !py-1 text-center text-xs font-bold gw-tabular">
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span>3.3 ประโยคสมบูรณ์ชัดเจน (0–2)</span>
+                <input type="number" id="ansEssay_${it.itemNo}_3_3" value="${escHtml(rv('c3_3'))}" min="0" max="2" step="0.5" placeholder="0-2"
+                  onfocus="focusGradingItem(${it.itemNo}, false)" oninput="onGradeEssayRubricInput(${it.itemNo})"
+                  class="gw-input !w-20 !py-1 text-center text-xs font-bold gw-tabular">
+              </div>
+            </div>
+
             <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border font-bold" style="background: var(--gw-accent-soft); border-color: var(--gw-accent); color: var(--gw-accent);">
               <span>รวมคะแนนข้อ 22 (เต็ม 15 • หรือพิมพ์รวมตรงนี้ได้):</span>
               <input type="number" id="ansInp_${it.itemNo}" value="${escHtml(curNum)}" min="0" max="${it.weight}" step="0.5" placeholder="0-15"
@@ -11647,22 +11699,47 @@
   }
 
   function onGradeEssayRubricInput(itemNo) {
-    const e1 = document.getElementById(`ansEssay_${itemNo}_1`);
-    const e2 = document.getElementById(`ansEssay_${itemNo}_2`);
-    const e3 = document.getElementById(`ansEssay_${itemNo}_3`);
+    const readClamp = (suffix, maxVal) => {
+      const el = document.getElementById(`ansEssay_${itemNo}_${suffix}`);
+      if (!el || el.value === '') return null;
+      const n = Number(el.value);
+      return Number.isFinite(n) ? Math.max(0, Math.min(maxVal, n)) : null;
+    };
+    const c1_1 = readClamp('1_1', 0.5);
+    const c1_2 = readClamp('1_2', 0.5);
+    const c2_1 = readClamp('2_1', 4);
+    const c2_2 = readClamp('2_2', 1);
+    const c2_3 = readClamp('2_3', 2);
+    const c3_1 = readClamp('3_1', 3);
+    const c3_2 = readClamp('3_2', 2);
+    const c3_3 = readClamp('3_3', 2);
+    const vals = [c1_1, c1_2, c2_1, c2_2, c2_3, c3_1, c3_2, c3_3];
+    const s1 = Math.round(((c1_1 || 0) + (c1_2 || 0)) * 100) / 100;
+    const s2 = Math.round(((c2_1 || 0) + (c2_2 || 0) + (c2_3 || 0)) * 100) / 100;
+    const s3 = Math.round(((c3_1 || 0) + (c3_2 || 0) + (c3_3 || 0)) * 100) / 100;
+
+    const sub1 = document.getElementById(`ansEssaySub_${itemNo}_1`);
+    const sub2 = document.getElementById(`ansEssaySub_${itemNo}_2`);
+    const sub3 = document.getElementById(`ansEssaySub_${itemNo}_3`);
+    if (sub1) sub1.textContent = `${s1}/1`;
+    if (sub2) sub2.textContent = `${s2}/7`;
+    if (sub3) sub3.textContent = `${s3}/7`;
+
     const totalEl = document.getElementById(`ansInp_${itemNo}`);
-    const r1 = e1 && e1.value !== '' ? Math.max(0, Math.min(6, Number(e1.value))) : null;
-    const r2 = e2 && e2.value !== '' ? Math.max(0, Math.min(5, Number(e2.value))) : null;
-    const r3 = e3 && e3.value !== '' ? Math.max(0, Math.min(4, Number(e3.value))) : null;
-    if (r1 === null && r2 === null && r3 === null) {
+    if (vals.every(v => v === null)) {
       if (STATE.currentAnswers) delete STATE.currentAnswers[`${itemNo}_rubric`];
       if (totalEl) totalEl.value = '';
       onGradeTextAnswerInput(itemNo, '');
       return;
     }
     if (!STATE.currentAnswers) STATE.currentAnswers = {};
-    STATE.currentAnswers[`${itemNo}_rubric`] = { r1: r1 ?? '', r2: r2 ?? '', r3: r3 ?? '' };
-    const sum = Math.min(15, Math.round(((r1 || 0) + (r2 || 0) + (r3 || 0)) * 100) / 100);
+    STATE.currentAnswers[`${itemNo}_rubric`] = {
+      c1_1: c1_1 ?? '', c1_2: c1_2 ?? '',
+      c2_1: c2_1 ?? '', c2_2: c2_2 ?? '', c2_3: c2_3 ?? '',
+      c3_1: c3_1 ?? '', c3_2: c3_2 ?? '', c3_3: c3_3 ?? '',
+      s1, s2, s3
+    };
+    const sum = Math.min(15, Math.round((s1 + s2 + s3) * 100) / 100);
     if (totalEl) totalEl.value = String(sum);
     onGradeTextAnswerInput(itemNo, String(sum));
   }
