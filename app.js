@@ -11429,7 +11429,9 @@
     const savedMap = STATE.gradingSavedByStudent || {};
     const savedRec = studentId ? savedMap[studentId] : null;
     let parsed = {};
-    if (savedRec && savedRec.answersJson) {
+    if (savedRec && savedRec.answers && typeof savedRec.answers === 'object') {
+      parsed = { ...savedRec.answers };
+    } else if (savedRec && savedRec.answersJson) {
       try {
         const obj = JSON.parse(savedRec.answersJson);
         if (obj && typeof obj === 'object') parsed = obj;
