@@ -12512,7 +12512,7 @@
     `;
   }
 
-  function renderAnalyticsIndividualPanel_(studentsSorted, mode, roundTitle) {
+  function renderAnalyticsIndividualPanel_(studentsSorted, mode, roundTitle, schoolId = '', cohortMode = 'ALL') {
     const panel = document.getElementById('analyticsIndividualPanel');
     if (!panel) return;
     if (!studentsSorted || !studentsSorted.length) {
@@ -12521,6 +12521,9 @@
       return;
     }
     panel.classList.remove('hidden');
+    const isRegOnly = cohortMode === 'REGULAR_ONLY';
+    const specialCnt = studentsSorted.filter(s => s.isSpecial).length;
+    const regularCnt = studentsSorted.length - specialCnt;
     const scoreColLabel = mode === 'POST_ONLY' ? 'คะแนน Post' : (mode === 'PRE_ONLY' ? 'คะแนน Pre' : 'Pre / Post');
     const rowsHtml = studentsSorted.map((st, idx) => {
       const seatTxt = st.studentNo ? String(st.studentNo) : String(idx + 1);
@@ -12529,13 +12532,18 @@
         ? `${fmtFixed(st.preScore, 2, '-')} / ${fmtFixed(st.postScore, 2, '-')}`
         : fmtFixed(scoreVal, 2, '-');
       const numScore = hasFiniteNumber(scoreVal) ? Number(scoreVal) : null;
-      const levelBadge = numScore === null
-        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">รอสอบ</span>'
-        : (numScore >= 70
-          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">ดีมาก</span>'
-          : (numScore >= 50
-            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">ผ่านเกณฑ์</span>'
-            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">ควรเสริมเข้ม</span>'));
+      const excludedCls = (isRegOnly && st.isSpecial) ? 'opacity-45 bg-amber-50/50' : (st.isSpecial ? 'bg-amber-50/35' : '');
+      const specialChk = `<label onclick="event.stopPropagation()" class="inline-flex items-center justify-center gap-1 cursor-pointer select-none" title="ติ๊กเพื่อระบุว่าเป็นนักเรียนพิเศษ/เรียนรวม (LD)"><input type="checkbox" ${st.isSpecial ? 'checked' : ''} onchange="toggleStudentSpecialNeeds_('${escAttr(schoolId)}','${escAttr(st.studentId)}')" class="w-4 h-4 accent-amber-600 cursor-pointer"><span class="text-[11px] font-bold ${st.isSpecial ? 'text-amber-700' : 'text-slate-400'}">${st.isSpecial ? 'พิเศษ' : 'ปกติ'}</span></label>`;
+      const nameBadge = st.isSpecial ? ' <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">พิเศษ</span>' : '';
+      const levelBadge = (isRegOnly && st.isSpecial)
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">ไม่คิดค่าเฉลี่ย</span>'
+        : (numScore === null
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">รอสอบ</span>'
+          : (numScore >= 70
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">ดีมาก</span>'
+            : (numScore >= 50
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">ผ่านเกณฑ์</span>'
+              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">ควรเสริมเข้ม</span>')));
       const strongHtml = (st.strongIndicators && st.strongIndicators.length)
         ? st.strongIndicators.map(c => `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10.5px] font-bold mr-1 mb-1">${escHtml(c)}</span>`).join('')
         : (st.hasDiagDetail ? '<span class="text-[11px] opacity-60">ยังไม่มีข้อที่ผ่าน</span>' : '<span class="text-[11px] opacity-60">-</span>');
@@ -12543,9 +12551,10 @@
         ? st.weakIndicators.map(c => `<span class="inline-block px-1.5 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 text-[10.5px] font-bold mr-1 mb-1">${escHtml(c)}</span>`).join('')
         : (st.hasDiagDetail ? '<span class="text-[11px] text-emerald-700 font-bold">ผ่านครบทุกตัวชี้วัด ✓</span>' : '<span class="text-[11px] opacity-60">เลือกดูรายโรงเรียน</span>');
       return `
-        <tr onclick="openStudentDiagnosticCardModal_('${escHtml(st.studentId)}')" class="border-b cursor-pointer hover:bg-emerald-50/50 transition" style="border-color: var(--gw-line);">
+        <tr onclick="openStudentDiagnosticCardModal_('${escHtml(st.studentId)}')" class="border-b cursor-pointer hover:bg-emerald-50/50 transition ${excludedCls}" style="border-color: var(--gw-line);">
           <td class="py-2 px-2 text-center font-bold gw-tabular">${escHtml(seatTxt)}</td>
-          <td class="py-2 px-2 font-bold">${escHtml(st.studentName || st.studentId)}</td>
+          <td class="py-2 px-2 font-bold">${escHtml(st.studentName || st.studentId)}${nameBadge}</td>
+          <td class="py-2 px-2 text-center" onclick="event.stopPropagation()">${specialChk}</td>
           <td class="py-2 px-2 text-center font-bold gw-tabular">${scoreDisplay}</td>
           <td class="py-2 px-2 text-center">${levelBadge}</td>
           <td class="py-2 px-2">${strongHtml}</td>
@@ -12561,9 +12570,19 @@
       <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style="border-color: var(--gw-line);">
         <div>
           <h3 class="text-sm sm:text-base font-bold">วิเคราะห์ผลรายบุคคล — เก่งตรงไหน / อ่อนตรงไหน (${escHtml(roundTitle)})</h3>
-          <p class="text-[11px]" style="color: var(--gw-muted);">เรียงตามเลขที่นักเรียน • <b>คลิกที่ชื่อนักเรียนหรือปุ่ม "🔍 ดูการ์ด"</b> เพื่อเปิดการ์ดวิเคราะห์รายบุคคลและพิมพ์ A4</p>
+          <p class="text-[11px]" style="color: var(--gw-muted);">เรียงตามเลขที่นักเรียน • <b>คลิกชื่อเพื่อดูการ์ดรายบุคคล</b> หรือติ๊กช่อง <b>"ประเภท"</b> เพื่อระบุเด็กพิเศษ/เรียนรวม</p>
         </div>
         <span class="px-2.5 py-1 rounded-full text-xs font-bold" style="background: var(--gw-accent-soft); color: var(--gw-accent);">ทั้งหมด ${studentsSorted.length} คน</span>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-bold text-slate-600 mr-1">กลุ่มที่คิดคะแนน:</span>
+          <button type="button" onclick="setRepCohortMode_('ALL')" class="px-3 py-1 rounded-lg text-xs font-bold transition ${!isRegOnly ? 'bg-emerald-700 text-white shadow-sm' : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100'}">รวมทั้งหมด (${studentsSorted.length} คน)</button>
+          <button type="button" onclick="setRepCohortMode_('REGULAR_ONLY')" class="px-3 py-1 rounded-lg text-xs font-bold transition ${isRegOnly ? 'bg-emerald-700 text-white shadow-sm' : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100'}">เฉพาะนักเรียนปกติ (${regularCnt} คน)</button>
+        </div>
+        <div class="text-xs font-semibold ${specialCnt > 0 ? 'text-amber-700' : 'text-slate-500'}">
+          ${specialCnt > 0 ? `★ ระบุเด็กพิเศษ/เรียนรวมแล้ว ${specialCnt} คน (ใช้ร่วมกันทุกวิชา)` : 'ติ๊กช่อง "ประเภท" หน้าชื่อนักเรียนเพื่อระบุเด็กพิเศษ/เรียนรวม'}
+        </div>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-xs border-collapse">
@@ -12571,6 +12590,7 @@
             <tr style="background: var(--gw-input-bg); border-bottom: 1.5px solid var(--gw-line);">
               <th class="py-2 px-2 text-center w-12">เลขที่</th>
               <th class="py-2 px-2 text-left min-w-[155px]">ชื่อ - นามสกุล</th>
+              <th class="py-2 px-2 text-center w-20">ประเภท</th>
               <th class="py-2 px-2 text-center w-24">${scoreColLabel}</th>
               <th class="py-2 px-2 text-center w-24">ระดับผล</th>
               <th class="py-2 px-2 text-left">🟢 เก่ง / ทำได้ (≥50%)</th>
@@ -13311,7 +13331,7 @@
           <div class="text-2xl font-bold mt-1.5 gw-tabular">${maxVal !== null ? `${fmtFixed(maxVal, 2)} / ${fmtFixed(minVal, 2)}` : '-'}</div>
         </div>
       `;
-      renderAnalyticsIndividualPanel_(enrichedStudents, reportMode, roundName);
+      renderAnalyticsIndividualPanel_(allEnrichedStudents, reportMode, roundName, schoolId, cohortMode);
     } else {
       const kpiGain = hasFiniteNumber(avgGainEff) ? Number(avgGainEff) : 0;
       const hasPost = postCountEff > 0;
@@ -13329,7 +13349,7 @@
           <div class="text-3xl font-bold mt-1 gw-tabular" style="color: ${!hasPost ? 'var(--gw-muted)' : (kpiGain >= 0 ? 'var(--gw-accent)' : 'var(--gw-danger-ink)')};">${hasPost ? `${kpiGain >= 0 ? '+' : ''}${fmtFixed(kpiGain, 2, '0.00')}` : 'รอสอบ Post'}</div>
         </div>
       `;
-      renderAnalyticsIndividualPanel_(enrichedStudents, 'COMPARE', 'เปรียบเทียบ Pre vs Post');
+      renderAnalyticsIndividualPanel_(allEnrichedStudents, 'COMPARE', 'เปรียบเทียบ Pre vs Post', schoolId, cohortMode);
     }
 
     const reportHtml = buildOfficialA4AnalyticsHtml(schoolTitleWithCohort, res.subjectName, subjectCode, rEnhanced, reportMode);
