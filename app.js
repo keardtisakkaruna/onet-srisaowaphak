@@ -7183,7 +7183,7 @@
     if (histBox) {
       const subIcons = { '61': '📘', '64': '📐', '65': '🔬', '63': '🔤' };
       const curSub = STATE.studentSubFilter || 'ALL';
-      histBox.innerHTML = ['61', '64', '65', '63'].map(code => {
+      histBox.innerHTML = ['64', '61', '65', '63'].map(code => {
         const subItems = items.filter(x => String(x.subjectCode) === code);
         const subDone = subItems.filter(x => doneSet.has(x.itemId)).length;
         const subPct = subItems.length ? Math.round((subDone / subItems.length) * 100) : 0;
@@ -9400,7 +9400,7 @@
       syncIocSubjectLock_();
       const iocSubEl = document.getElementById('iocSubject');
       const tSub = STATE.currentTeacher && String(STATE.currentTeacher.subjectCode || '').trim();
-      if (iocSubEl && !STATE.iocSubjectInitialized && ['61', '64', '65', '63'].includes(tSub)) {
+      if (iocSubEl && !STATE.iocSubjectInitialized && ['64', '61', '65', '63'].includes(tSub)) {
         iocSubEl.value = tSub;
         STATE.iocSubjectInitialized = true;
       }
@@ -9415,7 +9415,7 @@
     const teacher = STATE.currentTeacher;
     const tSub = teacher && String(teacher.subjectCode || '').trim();
     const isSuperAdmin = !!(teacher && typeof teacherHasRole === 'function' && teacherHasRole(teacher, 'SUPER_ADMIN'));
-    const shouldLock = !isSuperAdmin && ['61', '64', '65', '63'].includes(tSub);
+    const shouldLock = !isSuperAdmin && ['64', '61', '65', '63'].includes(tSub);
     Array.from(iocSubEl.options || []).forEach(opt => {
       opt.hidden = shouldLock && opt.value !== tSub;
       opt.disabled = shouldLock && opt.value !== tSub;
@@ -10835,7 +10835,7 @@
       }
     }
 
-    const subjectOrder = ['61', '64', '65', '63'];
+    const subjectOrder = ['64', '61', '65', '63'];
     const strandGroups = [];
     subjectOrder.forEach(subCode => {
       const bpRows = (STATE.blueprint || []).filter(r => String(r.subjectCode) === subCode);
@@ -13138,7 +13138,7 @@
 
     const visualOrderIds = [];
     if (activeSubject === 'ALL') {
-      const subjectGroups = ['61', '64', '65', '63'].map(code => ({
+      const subjectGroups = ['64', '61', '65', '63'].map(code => ({
         code,
         name: SUBJECT_NAMES[code] || code,
         items: filtered.filter(s => String(s.subjectCode) === code).sort(sortByStrandAndSub)
