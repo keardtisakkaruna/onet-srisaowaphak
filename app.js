@@ -11401,14 +11401,14 @@
     }
 
     const container = document.getElementById('digitalAnswerSheetContainer');
-    container.innerHTML = items.map(it => {
+    const buildItemCardHtml = (it, compact = false) => {
       const savedVal = STATE.currentAnswers[it.itemNo] !== undefined && STATE.currentAnswers[it.itemNo] !== null
         ? String(STATE.currentAnswers[it.itemNo])
         : '';
       let controlHtml = '';
       if (it.itemType === 'MC4') {
-        controlHtml = `<div class="flex gap-2 mt-2">
-          ${[1, 2, 3, 4].map(c => `<button type="button" id="bub_${it.itemNo}_${c}" onclick="selectMcBubble(${it.itemNo}, '${c}')" class="mc-bubble${savedVal === String(c) ? ' active' : ''}">${c}</button>`).join('')}
+        controlHtml = `<div class="flex ${compact ? 'gap-1.5' : 'gap-2'} mt-2">
+          ${[1, 2, 3, 4].map(c => `<button type="button" id="bub_${it.itemNo}_${c}" onclick="selectMcBubble(${it.itemNo}, '${c}')" class="mc-bubble${compact ? ' !w-8 !h-8 !text-xs' : ''}${savedVal === String(c) ? ' active' : ''}">${c}</button>`).join('')}
         </div>`;
       } else if (it.itemType === 'NUMERIC') {
         controlHtml = `<div class="mt-2 space-y-1">
@@ -11426,14 +11426,14 @@
           controlHtml = `<div class="mt-2 space-y-1.5 text-xs">
             <div class="px-2 py-1.5 rounded-xl border space-y-1" style="background: var(--gw-input-bg); border-color: var(--gw-line);">
               <div class="font-bold opacity-85">21.1 เรียง 10 คำ • 2 คะแนน</div>
-              <input type="text" id="ansInp_21_1" value="${escHtml(ord1)}" placeholder="เช่น 1-2-3-4-5-6-7-8-9-10"
+              <input type="text" id="ansInp_21_1" value="${escHtml(ord1)}" placeholder="เช่น 5-1-4-10-8-3-2-9-6-7"
                 onfocus="focusGradingItem(${it.itemNo}, false)"
                 oninput="onGradeDualOrderInput(21)"
                 class="gw-input !py-1 text-xs font-bold gw-tabular">
             </div>
             <div class="px-2 py-1.5 rounded-xl border space-y-1" style="background: var(--gw-input-bg); border-color: var(--gw-line);">
               <div class="font-bold opacity-85">21.2 เรียง 13 คำ • 3 คะแนน</div>
-              <input type="text" id="ansInp_21_2" value="${escHtml(ord2)}" placeholder="เช่น 1-2-3-4-5-6-7-8-9-10-11-12-13"
+              <input type="text" id="ansInp_21_2" value="${escHtml(ord2)}" placeholder="เช่น 7-10-6-2-13-5-1-4-8-12-11-3-9"
                 onfocus="focusGradingItem(${it.itemNo}, false)"
                 oninput="onGradeDualOrderInput(21)"
                 class="gw-input !py-1 text-xs font-bold gw-tabular">
@@ -11458,11 +11458,11 @@
             const subVal = cmxParts[subIdx - 1] || '';
             return `
               <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl border" style="background: var(--gw-input-bg); border-color: var(--gw-line);">
-                <span>ข้อย่อย ${subIdx}</span>
+                <span>ข้อย่อย ${it.itemNo}.${subIdx}</span>
                 <select onfocus="focusGradingItem(${it.itemNo}, false)" onchange="updateComplexMcAnswer(${it.itemNo})" id="cmx_${it.itemNo}_${subIdx}" class="rounded-lg border px-2 py-0.5 font-bold" style="background: var(--gw-input-bg); color: var(--gw-ink); border-color: var(--gw-line);">
                   <option value=""${subVal === '' ? ' selected' : ''}>--เลือก--</option>
-                  <option value="ใช่"${subVal === 'ใช่' ? ' selected' : ''}>ใช่</option>
-                  <option value="ไม่ใช่"${subVal === 'ไม่ใช่' ? ' selected' : ''}>ไม่ใช่</option>
+                  <option value="ใช่"${subVal === 'ใช่' ? ' selected' : ''}>1 = ใช่</option>
+                  <option value="ไม่ใช่"${subVal === 'ไม่ใช่' ? ' selected' : ''}>2 = ไม่ใช่</option>
                 </select>
               </div>
             `;
@@ -11470,14 +11470,60 @@
         </div>`;
       }
 
-      return `<div id="ansCard_${it.itemNo}" onclick="focusGradingItem(${it.itemNo}, false)" class="gw-subcard ans-item-card cursor-pointer">
-        <div class="flex items-center justify-between text-xs">
-          <span class="font-bold">ข้อที่ ${it.itemNo} (${escHtml(it.indicatorCode)})</span>
-          <span class="px-2 py-0.5 rounded-lg font-bold gw-tabular" style="background: var(--gw-accent-soft); color: var(--gw-accent);">${it.weight} คะแนน</span>
+      return `<div id="ansCard_${it.itemNo}" onclick="focusGradingItem(${it.itemNo}, false)" class="gw-subcard ans-item-card cursor-pointer ${compact ? '!p-2.5' : ''}">
+        <div class="flex items-center justify-between gap-1 text-xs">
+          <span class="font-bold truncate">ข้อ ${it.itemNo} <span class="font-normal opacity-75">(${escHtml(it.indicatorCode)})</span></span>
+          <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold gw-tabular shrink-0" style="background: var(--gw-accent-soft); color: var(--gw-accent);">${it.weight}</span>
         </div>
         ${controlHtml}
       </div>`;
-    }).join('');
+    };
+
+    /* Exact NIETS Paper Answer Sheet Column-First Layout (Top-to-Bottom per Column) */
+    const mcItems = items.filter(it => it.itemType === 'MC4');
+    const otherItems = items.filter(it => it.itemType !== 'MC4');
+    const colCfgBySub = {
+      '64': { cols: 3, perCol: 4, gridClass: 'grid-cols-1 md:grid-cols-3', compact: false, p1Title: 'ตอนที่ 1 : แบบปรนัย 4 ตัวเลือก (ข้อ 1–11 • เรียงแนวตั้งตามกระดาษคำตอบ สทศ.)', p2Title: 'ตอนที่ 2 : แบบระบายตัวเลข 3 หลัก (ข้อ 12–15)', p2Grid: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' },
+      '61': { cols: 5, perCol: 4, gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5', compact: true, p1Title: 'ตอนที่ 1 : แบบปรนัย 4 ตัวเลือก (ข้อ 1–20 • เรียงแนวตั้ง 5 แถวตามกระดาษคำตอบ สทศ.)', p2Title: 'ตอนที่ 2–3 : แบบเรียงลำดับ (ข้อ 21) และอัตนัยเขียนตอบ (ข้อ 22)', p2Grid: 'grid-cols-1 md:grid-cols-2' },
+      '65': { cols: 3, perCol: 6, gridClass: 'grid-cols-1 md:grid-cols-3', compact: false, p1Title: 'ตอนที่ 1 : แบบปรนัย 4 ตัวเลือก (ข้อ 1–18 • เรียงแนวตั้ง 3 แถวตามกระดาษคำตอบ สทศ.)', p2Title: 'ตอนที่ 2 : แบบปรนัยเลือกตอบเชิงซ้อน (ข้อ 19–20)', p2Grid: 'grid-cols-1 md:grid-cols-2' },
+      '63': { cols: 4, perCol: 8, gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4', compact: true, p1Title: 'แบบปรนัย 4 ตัวเลือก (ข้อ 1–32 • เรียงแนวตั้ง 4 แถวตามกระดาษคำตอบ สทศ.)', p2Title: '', p2Grid: 'grid-cols-1 md:grid-cols-2' }
+    };
+    const cfg = colCfgBySub[subjectCode] || { cols: 3, perCol: Math.ceil(mcItems.length / 3) || 4, gridClass: 'grid-cols-1 md:grid-cols-3', compact: false, p1Title: 'ตอนที่ 1 : แบบปรนัย 4 ตัวเลือก', p2Title: 'ตอนที่ 2', p2Grid: 'grid-cols-1 md:grid-cols-2' };
+
+    const sectionsHtml = [];
+    if (mcItems.length) {
+      const colBuckets = [];
+      for (let c = 0; c < cfg.cols; c++) {
+        const slice = mcItems.slice(c * cfg.perCol, (c + 1) * cfg.perCol);
+        if (slice.length) {
+          const firstNo = slice[0].itemNo;
+          const lastNo = slice[slice.length - 1].itemNo;
+          colBuckets.push(`
+            <div class="space-y-2.5">
+              <div class="text-[11px] font-bold px-2.5 py-1 rounded-lg text-center" style="background: var(--gw-input-bg); color: var(--gw-muted); border: 1px solid var(--gw-line);">
+                ข้อ ${firstNo} – ${lastNo}
+              </div>
+              ${slice.map(it => buildItemCardHtml(it, cfg.compact)).join('')}
+            </div>
+          `);
+        }
+      }
+      sectionsHtml.push(`
+        <div class="space-y-2.5">
+          <div class="text-xs font-bold px-3 py-1.5 rounded-xl" style="background: var(--gw-accent-soft); color: var(--gw-accent);">${cfg.p1Title}</div>
+          <div class="grid ${cfg.gridClass} gap-3 items-start">${colBuckets.join('')}</div>
+        </div>
+      `);
+    }
+    if (otherItems.length) {
+      sectionsHtml.push(`
+        <div class="space-y-2.5 pt-2 border-t" style="border-color: var(--gw-line);">
+          <div class="text-xs font-bold px-3 py-1.5 rounded-xl" style="background: var(--gw-accent-soft); color: var(--gw-accent);">${cfg.p2Title || 'ตอนที่ 2'}</div>
+          <div class="grid ${cfg.p2Grid} gap-3 items-start">${otherItems.map(it => buildItemCardHtml(it, false)).join('')}</div>
+        </div>
+      `);
+    }
+    container.innerHTML = sectionsHtml.join('');
 
     updateGradingCounters();
     if (items.length) focusGradingItem(items[0].itemNo, false);
@@ -11754,10 +11800,128 @@
     }
   }
 
+  function computeStudentDiagnosticsFromSaved_(savedRec, fallbackItems) {
+    if (!savedRec) return { strong: [], weak: [], hasDetail: false };
+    let itemResults = [];
+    try {
+      if (savedRec.itemResultsJson) {
+        itemResults = JSON.parse(savedRec.itemResultsJson);
+      } else if (Array.isArray(savedRec.itemResults)) {
+        itemResults = savedRec.itemResults;
+      }
+    } catch (e) {}
+    if (!Array.isArray(itemResults) || !itemResults.length) {
+      return { strong: [], weak: [], hasDetail: false };
+    }
+    const indAcc = {};
+    itemResults.forEach(ir => {
+      const code = String(ir.indicatorCode || '').trim() || (() => {
+        const hit = (fallbackItems || []).find(x => Number(x.itemNo) === Number(ir.itemNo));
+        return hit ? String(hit.indicatorCode || '').trim() : '';
+      })();
+      if (!code) return;
+      if (!indAcc[code]) indAcc[code] = { code, earned: 0, max: 0 };
+      indAcc[code].earned += Number(ir.earned || 0);
+      indAcc[code].max += Number(ir.max || 0);
+    });
+    const strong = [];
+    const weak = [];
+    Object.values(indAcc).forEach(v => {
+      const pct = v.max > 0 ? (v.earned / v.max) * 100 : 0;
+      if (pct >= 50) strong.push(v.code);
+      else weak.push(v.code);
+    });
+    return { strong, weak, hasDetail: true };
+  }
+
+  function renderAnalyticsIndividualPanel_(studentsSorted, mode, roundTitle) {
+    const panel = document.getElementById('analyticsIndividualPanel');
+    if (!panel) return;
+    if (!studentsSorted || !studentsSorted.length) {
+      panel.classList.add('hidden');
+      panel.innerHTML = '';
+      return;
+    }
+    panel.classList.remove('hidden');
+    const scoreColLabel = mode === 'POST_ONLY' ? 'คะแนน Post' : (mode === 'PRE_ONLY' ? 'คะแนน Pre' : 'Pre / Post');
+    const rowsHtml = studentsSorted.map((st, idx) => {
+      const seatTxt = st.studentNo ? String(st.studentNo) : String(idx + 1);
+      const scoreVal = mode === 'POST_ONLY' ? st.postScore : st.preScore;
+      const scoreDisplay = mode === 'COMPARE'
+        ? `${fmtFixed(st.preScore, 2, '-')} / ${fmtFixed(st.postScore, 2, '-')}`
+        : fmtFixed(scoreVal, 2, '-');
+      const numScore = hasFiniteNumber(scoreVal) ? Number(scoreVal) : null;
+      const levelBadge = numScore === null
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">รอสอบ</span>'
+        : (numScore >= 70
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">ดีมาก</span>'
+          : (numScore >= 50
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">ผ่านเกณฑ์</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">ควรเสริมเข้ม</span>'));
+      const strongHtml = (st.strongIndicators && st.strongIndicators.length)
+        ? st.strongIndicators.map(c => `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10.5px] font-bold mr-1 mb-1">${escHtml(c)}</span>`).join('')
+        : '<span class="text-[11px] opacity-60">-</span>';
+      const weakHtml = (st.weakIndicators && st.weakIndicators.length)
+        ? st.weakIndicators.map(c => `<span class="inline-block px-1.5 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 text-[10.5px] font-bold mr-1 mb-1">${escHtml(c)}</span>`).join('')
+        : '<span class="text-[11px] text-emerald-700 font-bold">ผ่านครบทุกตัวชี้วัด ✓</span>';
+      return `
+        <tr class="border-b" style="border-color: var(--gw-line);">
+          <td class="py-2 px-2 text-center font-bold gw-tabular">${escHtml(seatTxt)}</td>
+          <td class="py-2 px-2 font-bold">${escHtml(st.studentName || st.studentId)}</td>
+          <td class="py-2 px-2 text-center font-bold gw-tabular">${scoreDisplay}</td>
+          <td class="py-2 px-2 text-center">${levelBadge}</td>
+          <td class="py-2 px-2">${strongHtml}</td>
+          <td class="py-2 px-2">${weakHtml}</td>
+        </tr>
+      `;
+    }).join('');
+
+    panel.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style="border-color: var(--gw-line);">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">วิเคราะห์ผลรายบุคคล — เก่งตรงไหน / อ่อนตรงไหน (${escHtml(roundTitle)})</h3>
+          <p class="text-[11px]" style="color: var(--gw-muted);">เรียงตามเลขที่นักเรียน • แยกตัวชี้วัดที่ทำได้ (≥50%) และตัวชี้วัดที่ควรเสริมเข้ม (&lt;50%) รายคน</p>
+        </div>
+        <span class="px-2.5 py-1 rounded-full text-xs font-bold" style="background: var(--gw-accent-soft); color: var(--gw-accent);">ทั้งหมด ${studentsSorted.length} คน</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs border-collapse">
+          <thead>
+            <tr style="background: var(--gw-input-bg); border-bottom: 1.5px solid var(--gw-line);">
+              <th class="py-2 px-2 text-center w-14">เลขที่</th>
+              <th class="py-2 px-2 text-left min-w-[160px]">ชื่อ - นามสกุล</th>
+              <th class="py-2 px-2 text-center w-24">${scoreColLabel}</th>
+              <th class="py-2 px-2 text-center w-24">ระดับผล</th>
+              <th class="py-2 px-2 text-left">🟢 เก่ง / ทำได้ (≥50%)</th>
+              <th class="py-2 px-2 text-left">🔴 อ่อน / ควรเสริม (&lt;50%)</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
   async function loadSchoolAnalyticsReport() {
     const schoolId = document.getElementById('repSchoolId').value;
     const subjectCode = document.getElementById('repSubjectCode').value;
-    const res = await callGas('apiGetSchoolAnalytics', { schoolId, subjectCode });
+    const modeEl = document.getElementById('repReportMode');
+    const reportMode = (modeEl && modeEl.value) || 'PRE_ONLY';
+    const detailRound = reportMode === 'POST_ONLY' ? 'POST' : 'PRE';
+
+    const promises = [callGas('apiGetSchoolAnalytics', { schoolId, subjectCode })];
+    if (schoolId && schoolId !== 'ALL') {
+      promises.push(
+        callGas('apiGetGradingSheetInit', {
+          authToken: STATE.authToken || '',
+          schoolId,
+          round: detailRound,
+          subjectCode
+        }).catch(() => null)
+      );
+    }
+
+    const [res, sheetInit] = await Promise.all(promises);
     if (!res || !res.ok) return;
 
     const r = res.report;
@@ -11766,60 +11930,211 @@
       ? 'กลุ่มโรงเรียนศรีเสาวภาค สพป.สระบุรี เขต 2 (รวมทั้ง 8 โรงเรียน)'
       : schoolObj ? schoolObj.schoolName : schoolId;
 
-    STATE.lastAnalyticsPayload = { schoolTitle, subjectName: res.subjectName, subjectCode, r };
+    /* Attach studentNo (เลขที่) & per-student strengths/weaknesses, then sort strictly by เลขที่ */
+    const seatById = {};
+    const savedById = (sheetInit && sheetInit.ok && sheetInit.savedByStudent) ? sheetInit.savedByStudent : {};
+    const fallbackItems = (STATE.examStructure || []).filter(k => k.round === detailRound && k.subjectCode === subjectCode);
+    if (sheetInit && sheetInit.ok && Array.isArray(sheetInit.students)) {
+      sheetInit.students.forEach(s => {
+        seatById[String(s.studentId)] = Number(s.studentNo || 0);
+      });
+    }
+    const enrichedStudents = (r.allStudents || []).map((st, idx) => {
+      const seatNo = seatById[String(st.studentId)] || Number(st.studentNo || 0) || (idx + 1);
+      const diag = computeStudentDiagnosticsFromSaved_(savedById[String(st.studentId)], fallbackItems);
+      return {
+        ...st,
+        studentNo: seatNo,
+        strongIndicators: diag.strong,
+        weakIndicators: diag.weak
+      };
+    }).sort((a, b) => (Number(a.studentNo || 9999) - Number(b.studentNo || 9999)) || String(a.studentName || '').localeCompare(String(b.studentName || ''), 'th'));
 
-    const kpiGain = hasFiniteNumber(r.avgGain) ? Number(r.avgGain) : 0;
-    document.getElementById('analyticsKpiCards').innerHTML = `
-      <div class="gw-subcard">
-        <div class="text-xs font-bold" style="color: var(--gw-muted);">คะแนนเฉลี่ย Pre O-NET (<span class="gw-tabular">${r.preCount}</span> คน)</div>
-        <div class="text-3xl font-bold mt-1 gw-tabular">${fmtFixed(r.preAvg, 2, '0.00')}</div>
-      </div>
-      <div class="gw-subcard">
-        <div class="text-xs font-bold" style="color: var(--gw-muted);">คะแนนเฉลี่ย Post O-NET (<span class="gw-tabular">${r.postCount}</span> คน)</div>
-        <div class="text-3xl font-bold mt-1 gw-tabular" style="color: var(--gw-accent);">${fmtFixed(r.postAvg, 2, '0.00')}</div>
-      </div>
-      <div class="gw-subcard">
-        <div class="text-xs font-bold" style="color: var(--gw-muted);">ค่าพัฒนาการเฉลี่ย (Gain Score)</div>
-        <div class="text-3xl font-bold mt-1 gw-tabular" style="color: ${kpiGain >= 0 ? 'var(--gw-accent)' : 'var(--gw-danger-ink)'};">${kpiGain >= 0 ? '+' : ''}${fmtFixed(kpiGain, 2, '0.00')}</div>
-      </div>
-    `;
+    const rEnhanced = { ...r, allStudents: enrichedStudents, reportMode };
+    STATE.lastAnalyticsPayload = { schoolTitle, subjectName: res.subjectName, subjectCode, r: rEnhanced, reportMode };
 
-    const reportHtml = buildOfficialA4AnalyticsHtml(schoolTitle, res.subjectName, subjectCode, r);
+    const kpiEl = document.getElementById('analyticsKpiCards');
+    if (reportMode === 'PRE_ONLY' || reportMode === 'POST_ONLY') {
+      const isPost = reportMode === 'POST_ONLY';
+      const roundName = isPost ? 'Post O-NET (หลังติว)' : 'Pre O-NET (ก่อนติว)';
+      const cnt = isPost ? Number(r.postCount || 0) : Number(r.preCount || 0);
+      const avgVal = isPost ? r.postAvg : r.preAvg;
+      const validScores = enrichedStudents
+        .map(s => isPost ? s.postScore : s.preScore)
+        .filter(v => hasFiniteNumber(v))
+        .map(Number);
+      const maxVal = validScores.length ? Math.max(...validScores) : null;
+      const minVal = validScores.length ? Math.min(...validScores) : null;
+      kpiEl.innerHTML = `
+        <div class="gw-subcard">
+          <div class="text-xs font-bold" style="color: var(--gw-muted);">จำนวนผู้เข้าสอบ ${roundName}</div>
+          <div class="text-3xl font-bold mt-1 gw-tabular">${cnt} <span class="text-base font-normal">คน</span></div>
+        </div>
+        <div class="gw-subcard">
+          <div class="text-xs font-bold" style="color: var(--gw-muted);">คะแนนเฉลี่ย ${roundName}</div>
+          <div class="text-3xl font-bold mt-1 gw-tabular" style="color: var(--gw-accent);">${cnt > 0 ? fmtFixed(avgVal, 2, '0.00') : '-'}</div>
+        </div>
+        <div class="gw-subcard">
+          <div class="text-xs font-bold" style="color: var(--gw-muted);">คะแนนสูงสุด / ต่ำสุด</div>
+          <div class="text-2xl font-bold mt-1.5 gw-tabular">${maxVal !== null ? `${fmtFixed(maxVal, 2)} / ${fmtFixed(minVal, 2)}` : '-'}</div>
+        </div>
+      `;
+      renderAnalyticsIndividualPanel_(enrichedStudents, reportMode, roundName);
+    } else {
+      const kpiGain = hasFiniteNumber(r.avgGain) ? Number(r.avgGain) : 0;
+      const hasPost = Number(r.postCount || 0) > 0;
+      kpiEl.innerHTML = `
+        <div class="gw-subcard">
+          <div class="text-xs font-bold" style="color: var(--gw-muted);">คะแนนเฉลี่ย Pre O-NET (<span class="gw-tabular">${r.preCount}</span> คน)</div>
+          <div class="text-3xl font-bold mt-1 gw-tabular">${fmtFixed(r.preAvg, 2, '0.00')}</div>
+        </div>
+        <div class="gw-subcard">
+          <div class="text-xs font-bold" style="color: var(--gw-muted);">คะแนนเฉลี่ย Post O-NET (<span class="gw-tabular">${r.postCount}</span> คน)</div>
+          <div class="text-3xl font-bold mt-1 gw-tabular" style="color: var(--gw-accent);">${hasPost ? fmtFixed(r.postAvg, 2, '0.00') : 'รอสอบ'}</div>
+        </div>
+        <div class="gw-subcard">
+          <div class="text-xs font-bold" style="color: var(--gw-muted);">ค่าพัฒนาการเฉลี่ย (Gain Score)</div>
+          <div class="text-3xl font-bold mt-1 gw-tabular" style="color: ${!hasPost ? 'var(--gw-muted)' : (kpiGain >= 0 ? 'var(--gw-accent)' : 'var(--gw-danger-ink)')};">${hasPost ? `${kpiGain >= 0 ? '+' : ''}${fmtFixed(kpiGain, 2, '0.00')}` : 'รอสอบ Post'}</div>
+        </div>
+      `;
+      renderAnalyticsIndividualPanel_(enrichedStudents, 'COMPARE', 'เปรียบเทียบ Pre vs Post');
+    }
+
+    const reportHtml = buildOfficialA4AnalyticsHtml(schoolTitle, res.subjectName, subjectCode, rEnhanced, reportMode);
     document.getElementById('liveReportPaperPreview').innerHTML = reportHtml;
     document.getElementById('printArea').innerHTML = reportHtml;
   }
 
-  function buildOfficialA4AnalyticsHtml(schoolTitle, subjectName, subjectCode, r) {
-    const introText = `ตามที่${schoolTitle} กลุ่มโรงเรียนศรีเสาวภาค สำนักงานเขตพื้นที่การศึกษาประถมศึกษาสระบุรี เขต 2 ได้ดำเนินการจัดสอบวัดผลก่อนติว (Pre O-NET) และหลังติว (Post O-NET) รายวิชา${subjectName} (รหัสวิชา ${subjectCode}) ชั้นประถมศึกษาปีที่ 6 ปีการศึกษา 2569 เพื่อวิเคราะห์จุดควรพัฒนารายตัวชี้วัดตามผังการสร้างข้อสอบของสถาบันทดสอบทางการศึกษาแห่งชาติ (องค์การมหาชน) นั้น สรุปผลการวิเคราะห์ได้ดังต่อไปนี้`;
+  function buildOfficialA4AnalyticsHtml(schoolTitle, subjectName, subjectCode, r, reportMode = 'PRE_ONLY') {
+    const mode = reportMode || r.reportMode || 'PRE_ONLY';
+    const isPreOnly = mode === 'PRE_ONLY';
+    const isPostOnly = mode === 'POST_ONLY';
+    const isSingle = isPreOnly || isPostOnly;
+    const singleRoundLabel = isPostOnly ? 'หลังติว (Post O-NET)' : 'ก่อนติว (Pre O-NET)';
+    const singleRoundShort = isPostOnly ? 'Post O-NET' : 'Pre O-NET';
 
-    const indRows = (r.indicatorBreakdown || []).slice(0, 15).map((ind, idx) => `
-      <tr>
-        <td style="text-align:center;">${idx + 1}</td>
-        <td style="text-align:center; font-weight:700;">${escHtml(ind.indicatorCode)}</td>
-        <td style="text-align:center;">สาระที่ ${escHtml(ind.strandNo)}</td>
-        <td style="text-align:center;">${fmtFixed(ind.preMasteryPct, 2, '0.00')}%</td>
-        <td style="text-align:center;">${fmtFixed(ind.postMasteryPct, 2, '0.00')}%</td>
-        <td style="text-align:center; font-weight:700;">${ind.isWeak ? 'ควรเร่งเสริมเข้ม (<50%)' : 'ผ่านเกณฑ์'}</td>
-      </tr>
-    `).join('');
+    const titleMain = isPreOnly
+      ? 'รายงานผลการวิเคราะห์คะแนนทดสอบก่อนติว (Pre O-NET) ปีการศึกษา 2569'
+      : (isPostOnly
+        ? 'รายงานผลการวิเคราะห์คะแนนทดสอบหลังติว (Post O-NET) ปีการศึกษา 2569'
+        : 'รายงานผลการวิเคราะห์คะแนนทดสอบคู่ขนาน Pre O-NET และ Post O-NET ปีการศึกษา 2569');
 
-    const stuRows = (r.allStudents || []).map((st, idx) => `
-      <tr>
-        <td style="text-align:center;">${idx + 1}</td>
-        <td>${escHtml(st.studentName || st.studentId)}</td>
-        <td style="text-align:center;">${fmtFixed(st.preScore, 2, '-')}</td>
-        <td style="text-align:center;">${fmtFixed(st.postScore, 2, '-')}</td>
-        <td style="text-align:center; font-weight:700;">${hasFiniteNumber(st.gain) ? ((Number(st.gain) >= 0 ? '+' : '') + fmtFixed(st.gain, 2, '0.00')) : '-'}</td>
-      </tr>
-    `).join('');
+    const introText = isSingle
+      ? `ตามที่${schoolTitle} กลุ่มโรงเรียนศรีเสาวภาค สำนักงานเขตพื้นที่การศึกษาประถมศึกษาสระบุรี เขต 2 ได้ดำเนินการจัดสอบวัดผล${singleRoundLabel} รายวิชา${subjectName} (รหัสวิชา ${subjectCode}) ชั้นประถมศึกษาปีที่ 6 ปีการศึกษา 2569 เพื่อวิเคราะห์จุดเด่นและจุดควรพัฒนารายตัวชี้วัดและรายบุคคลตามผังการสร้างข้อสอบของสถาบันทดสอบทางการศึกษาแห่งชาติ (องค์การมหาชน) นั้น สรุปผลการวิเคราะห์ได้ดังต่อไปนี้`
+      : `ตามที่${schoolTitle} กลุ่มโรงเรียนศรีเสาวภาค สำนักงานเขตพื้นที่การศึกษาประถมศึกษาสระบุรี เขต 2 ได้ดำเนินการจัดสอบวัดผลก่อนติว (Pre O-NET) และหลังติว (Post O-NET) รายวิชา${subjectName} (รหัสวิชา ${subjectCode}) ชั้นประถมศึกษาปีที่ 6 ปีการศึกษา 2569 เพื่อวิเคราะห์จุดควรพัฒนารายตัวชี้วัดตามผังการสร้างข้อสอบของสถาบันทดสอบทางการศึกษาแห่งชาติ (องค์การมหาชน) นั้น สรุปผลการวิเคราะห์ได้ดังต่อไปนี้`;
+
+    const indRows = (r.indicatorBreakdown || []).slice(0, 20).map((ind, idx) => {
+      if (isSingle) {
+        const pctVal = isPostOnly ? ind.postMasteryPct : ind.preMasteryPct;
+        const weakFlag = Number(pctVal || 0) < 50;
+        return `
+          <tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td style="text-align:center; font-weight:700;">${escHtml(ind.indicatorCode)}</td>
+            <td style="text-align:center;">สาระที่ ${escHtml(ind.strandNo)}</td>
+            <td style="text-align:center; font-weight:700;">${fmtFixed(pctVal, 2, '0.00')}%</td>
+            <td style="text-align:center; font-weight:700;">${weakFlag ? 'ควรเร่งเสริมเข้ม (<50%)' : 'ผ่านเกณฑ์ (≥50%)'}</td>
+          </tr>
+        `;
+      }
+      return `
+        <tr>
+          <td style="text-align:center;">${idx + 1}</td>
+          <td style="text-align:center; font-weight:700;">${escHtml(ind.indicatorCode)}</td>
+          <td style="text-align:center;">สาระที่ ${escHtml(ind.strandNo)}</td>
+          <td style="text-align:center;">${fmtFixed(ind.preMasteryPct, 2, '0.00')}%</td>
+          <td style="text-align:center;">${fmtFixed(ind.postMasteryPct, 2, '0.00')}%</td>
+          <td style="text-align:center; font-weight:700;">${ind.isWeak ? 'ควรเร่งเสริมเข้ม (<50%)' : 'ผ่านเกณฑ์'}</td>
+        </tr>
+      `;
+    }).join('');
+
+    const stuRows = (r.allStudents || []).map((st, idx) => {
+      const seatNo = st.studentNo || (idx + 1);
+      if (isSingle) {
+        const sc = isPostOnly ? st.postScore : st.preScore;
+        const strongTxt = (st.strongIndicators && st.strongIndicators.length) ? st.strongIndicators.join(', ') : '-';
+        const weakTxt = (st.weakIndicators && st.weakIndicators.length) ? st.weakIndicators.join(', ') : 'ผ่านครบทุกตัวชี้วัด';
+        return `
+          <tr>
+            <td style="text-align:center; font-weight:700;">${escHtml(seatNo)}</td>
+            <td>${escHtml(st.studentName || st.studentId)}</td>
+            <td style="text-align:center; font-weight:700;">${fmtFixed(sc, 2, '-')}</td>
+            <td style="font-size:13.5pt;">${escHtml(strongTxt)}</td>
+            <td style="font-size:13.5pt;">${escHtml(weakTxt)}</td>
+          </tr>
+        `;
+      }
+      return `
+        <tr>
+          <td style="text-align:center; font-weight:700;">${escHtml(seatNo)}</td>
+          <td>${escHtml(st.studentName || st.studentId)}</td>
+          <td style="text-align:center;">${fmtFixed(st.preScore, 2, '-')}</td>
+          <td style="text-align:center;">${fmtFixed(st.postScore, 2, '-')}</td>
+          <td style="text-align:center; font-weight:700;">${hasFiniteNumber(st.gain) ? ((Number(st.gain) >= 0 ? '+' : '') + fmtFixed(st.gain, 2, '0.00')) : '-'}</td>
+        </tr>
+      `;
+    }).join('');
 
     const a4AvgGain = hasFiniteNumber(r.avgGain) ? Number(r.avgGain) : 0;
     const hasPostScores = Number(r.postCount || 0) > 0;
     const gainDisplayTxt = hasPostScores ? `${a4AvgGain >= 0 ? '+' : ''}${fmtFixed(a4AvgGain, 2, '0.00')}` : 'รอสอบ Post';
 
+    let summaryTableHtml = '';
+    if (isSingle) {
+      const cnt = isPostOnly ? Number(r.postCount || 0) : Number(r.preCount || 0);
+      const avgVal = isPostOnly ? r.postAvg : r.preAvg;
+      const validScores = (r.allStudents || []).map(s => isPostOnly ? s.postScore : s.preScore).filter(v => hasFiniteNumber(v)).map(Number);
+      const maxVal = validScores.length ? fmtFixed(Math.max(...validScores), 2) : '-';
+      const minVal = validScores.length ? fmtFixed(Math.min(...validScores), 2) : '-';
+      summaryTableHtml = `
+        <table>
+          <thead>
+            <tr>
+              <th>จำนวนผู้เข้าสอบ ${singleRoundShort}</th>
+              <th>คะแนนเฉลี่ย ${singleRoundShort}</th>
+              <th>คะแนนสูงสุด</th>
+              <th>คะแนนต่ำสุด</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="text-align:center;">${cnt} คน</td>
+              <td style="text-align:center; font-weight:700;">${cnt > 0 ? fmtFixed(avgVal, 2, '0.00') : '-'}</td>
+              <td style="text-align:center; font-weight:700;">${maxVal}</td>
+              <td style="text-align:center; font-weight:700;">${minVal}</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+    } else {
+      summaryTableHtml = `
+        <table>
+          <thead>
+            <tr>
+              <th>จำนวนผู้เข้าสอบ Pre O-NET</th>
+              <th>คะแนนเฉลี่ย Pre O-NET</th>
+              <th>จำนวนผู้เข้าสอบ Post O-NET</th>
+              <th>คะแนนเฉลี่ย Post O-NET</th>
+              <th>ค่าพัฒนาการเฉลี่ย (Gain)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="text-align:center;">${r.preCount} คน</td>
+              <td style="text-align:center; font-weight:700;">${fmtFixed(r.preAvg, 2, '0.00')}</td>
+              <td style="text-align:center;">${r.postCount} คน</td>
+              <td style="text-align:center; font-weight:700;">${hasPostScores ? fmtFixed(r.postAvg, 2, '0.00') : '-'}</td>
+              <td style="text-align:center; font-weight:700;">${gainDisplayTxt}</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+    }
+
     return `
       <div style="text-align:center; font-size:18pt; font-weight:700; line-height:1.28;">
-        รายงานผลการวิเคราะห์คะแนนทดสอบคู่ขนาน Pre O-NET และ Post O-NET ปีการศึกษา 2569
+        ${titleMain}
       </div>
       <div style="text-align:center; font-size:15.5pt; font-weight:700; line-height:1.3;">
         โครงการยกระดับผลสัมฤทธิ์ผลการทดสอบทางการศึกษาระดับชาติขั้นพื้นฐาน (O-NET)
@@ -11830,57 +12145,29 @@
       <p style="text-indent:2.5cm; text-align:justify; margin:6pt 0;">
         ${thaiDistributeHtml(introText)}
       </p>
+      ${summaryTableHtml}
+
+      <div class="print3x-heading" style="font-size:16pt; font-weight:700; margin-top:8pt;">1. ลำดับตัวชี้วัดที่ต้องเร่งยกระดับผลสัมฤทธิ์ (เรียงจากจุดอ่อนสูงสุด)</div>
       <table>
         <thead>
-          <tr>
-            <th>จำนวนผู้เข้าสอบ Pre O-NET</th>
-            <th>คะแนนเฉลี่ย Pre O-NET</th>
-            <th>จำนวนผู้เข้าสอบ Post O-NET</th>
-            <th>คะแนนเฉลี่ย Post O-NET</th>
-            <th>ค่าพัฒนาการเฉลี่ย (Gain)</th>
-          </tr>
+          ${isSingle
+            ? `<tr><th style="width:8%;">ลำดับ</th><th style="width:22%;">รหัสตัวชี้วัด</th><th style="width:16%;">สาระ</th><th style="width:22%;">ร้อยละความรอบรู้ (${singleRoundShort})</th><th style="width:32%;">การแปลผล</th></tr>`
+            : `<tr><th style="width:8%;">ลำดับ</th><th style="width:20%;">รหัสตัวชี้วัด</th><th style="width:14%;">สาระ</th><th style="width:18%;">ร้อยละก่อนติว</th><th style="width:18%;">ร้อยละหลังติว</th><th style="width:22%;">การแปลผล</th></tr>`}
         </thead>
-        <tbody>
-          <tr>
-            <td style="text-align:center;">${r.preCount} คน</td>
-            <td style="text-align:center; font-weight:700;">${fmtFixed(r.preAvg, 2, '0.00')}</td>
-            <td style="text-align:center;">${r.postCount} คน</td>
-            <td style="text-align:center; font-weight:700;">${hasPostScores ? fmtFixed(r.postAvg, 2, '0.00') : '-'}</td>
-            <td style="text-align:center; font-weight:700;">${gainDisplayTxt}</td>
-          </tr>
-        </tbody>
+        <tbody>${indRows || `<tr><td colspan="${isSingle ? 5 : 6}" style="text-align:center;">ยังไม่มีข้อมูลการตรวจกระดาษคำตอบ</td></tr>`}</tbody>
       </table>
 
-      <div style="font-size:16pt; font-weight:700; margin-top:8pt;">1. ลำดับตัวชี้วัดที่ต้องเร่งยกระดับผลสัมฤทธิ์ (เรียงจากจุดอ่อนสูงสุด)</div>
+      <div class="print3x-heading" style="font-size:16pt; font-weight:700; margin-top:8pt;">${isSingle ? `2. ผลการวิเคราะห์คะแนนรายบุคคล เรียงตามเลขที่ (${singleRoundShort})` : '2. ตารางเปรียบเทียบคะแนนรายบุคคล เรียงตามเลขที่ (Pre O-NET vs Post O-NET)'}</div>
       <table>
         <thead>
-          <tr>
-            <th style="width:8%;">ลำดับ</th>
-            <th style="width:20%;">รหัสตัวชี้วัด</th>
-            <th style="width:14%;">สาระ</th>
-            <th style="width:18%;">ร้อยละก่อนติว</th>
-            <th style="width:18%;">ร้อยละหลังติว</th>
-            <th style="width:22%;">การแปลผล</th>
-          </tr>
-        </thead>
-        <tbody>${indRows || '<tr><td colspan="6" style="text-align:center;">ยังไม่มีข้อมูลการตรวจกระดาษคำตอบ</td></tr>'}</tbody>
-      </table>
-
-      <div style="font-size:16pt; font-weight:700; margin-top:8pt;">2. ตารางเปรียบเทียบคะแนนรายบุคคล (Pre O-NET vs Post O-NET)</div>
-      <table>
-        <thead>
-          <tr>
-            <th style="width:10%;">ลำดับ</th>
-            <th style="width:42%;">ชื่อ - นามสกุลนักเรียน</th>
-            <th style="width:16%;">Pre O-NET</th>
-            <th style="width:16%;">Post O-NET</th>
-            <th style="width:16%;">พัฒนาการ</th>
-          </tr>
+          ${isSingle
+            ? `<tr><th style="width:8%;">เลขที่</th><th style="width:26%;">ชื่อ - นามสกุลนักเรียน</th><th style="width:12%;">คะแนน</th><th style="width:27%;">จุดเด่น (ตัวชี้วัดที่ทำได้)</th><th style="width:27%;">จุดควรพัฒนา (ควรเสริม)</th></tr>`
+            : `<tr><th style="width:10%;">เลขที่</th><th style="width:42%;">ชื่อ - นามสกุลนักเรียน</th><th style="width:16%;">Pre O-NET</th><th style="width:16%;">Post O-NET</th><th style="width:16%;">พัฒนาการ</th></tr>`}
         </thead>
         <tbody>${stuRows || '<tr><td colspan="5" style="text-align:center;">ยังไม่มีข้อมูลคะแนนรายบุคคล</td></tr>'}</tbody>
       </table>
 
-      <div style="margin-top:22pt; text-align:right; padding-right:1.5cm;">
+      <div class="print3x-signature-block" style="margin-top:22pt; text-align:right; padding-right:1.5cm;">
         <div>ลงชื่อ .......................................................... ผู้รายงานผล</div>
         <div>(${escHtml(STATE.currentTeacher ? STATE.currentTeacher.fullName : '..........................................................')})</div>
         <div>วันที่พิมพ์รายงาน: ${escHtml(formatThaiDateFull(new Date().toISOString().slice(0, 10)))}</div>

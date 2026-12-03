@@ -3556,8 +3556,8 @@
                 </div>
               </div>
 
-              <!-- Dynamic Answer Sheet Grid -->
-              <div id="digitalAnswerSheetContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-1"></div>
+              <!-- Dynamic Answer Sheet Grid (Exact NIETS Column-First Paper Layout) -->
+              <div id="digitalAnswerSheetContainer" class="space-y-4 pt-1"></div>
 
               <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t" style="border-color: var(--gw-line);">
                 <div id="lastGradedScoreBanner" class="text-sm font-bold gw-tabular" style="color: var(--gw-accent);"></div>
@@ -3592,6 +3592,14 @@
                         <option value="63">ภาษาอังกฤษ (63)</option>
                       </select>
                     </div>
+                    <div>
+                      <label for="repReportMode" class="gw-label">รูปแบบรายงาน</label>
+                      <select id="repReportMode" onchange="loadSchoolAnalyticsReport()" class="gw-input">
+                        <option value="PRE_ONLY" selected>สรุปผล Pre O-NET (ก่อนติว)</option>
+                        <option value="POST_ONLY">สรุปผล Post O-NET (หลังติว)</option>
+                        <option value="COMPARE">เปรียบเทียบ Pre vs Post</option>
+                      </select>
+                    </div>
                   </div>
                   <div class="flex flex-wrap gap-2">
                     <button type="button" id="btnExportAnalyticsDocx" onclick="exportOfficialAnalyticsDocx()" class="gw-btn-soft text-xs !font-bold">
@@ -3607,6 +3615,9 @@
 
                 <div id="analyticsKpiCards" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
               </div>
+
+              <!-- Individual Student Strengths & Weaknesses Panel (Sorted by Seat No.) -->
+              <div id="analyticsIndividualPanel" class="gw-panel space-y-3 hidden"></div>
 
               <!-- Live A4 Paper Sheet Preview -->
               <div class="gw-panel">
