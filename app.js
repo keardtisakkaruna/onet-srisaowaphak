@@ -13079,10 +13079,10 @@
     };
 
     let subFooterRows = isRegOnly
-      ? buildA4SubFooter_(`เฉลี่ยรวม 4 วิชา (เฉพาะนักเรียนปกติ ${rC.regularCount} คน)`, rC.regStats, '#f1f5f9')
-      : buildA4SubFooter_(`เฉลี่ยรวม 4 วิชา (รวมนักเรียนทั้งหมด ${rC.allTotalCount} คน | สอบ ${subCntSingle}/4 วิชา)`, rC.allStats, '#f1f5f9');
+      ? buildA4SubFooter_(`เฉลี่ยเฉพาะเด็กปกติ (${rC.regularCount} คน)`, rC.regStats, '#f1f5f9')
+      : buildA4SubFooter_(`เฉลี่ยรวมทั้งหมด (${rC.allTotalCount} คน | ${subCntSingle}/4 วิชา)`, rC.allStats, '#f1f5f9');
     if (!isRegOnly && rC.specialCount > 0) {
-      subFooterRows += buildA4SubFooter_(`เฉลี่ยรวม 4 วิชา (เฉพาะนักเรียนปกติ ${rC.regularCount} คน — ไม่รวมพิเศษ ${rC.specialCount} คน)`, rC.regStats, '#ecfdf5');
+      subFooterRows += buildA4SubFooter_(`เฉลี่ยเฉพาะเด็กปกติ (${rC.regularCount} คน / ไม่รวมพิเศษ ${rC.specialCount} คน)`, rC.regStats, '#ecfdf5');
     }
 
     const stuRows = rC.combinedStudents.map((st, idx) => {
@@ -13143,11 +13143,11 @@
     let stuFooterRows = '';
     if (rC.combinedStudents.length) {
       if (isRegOnly) {
-        stuFooterRows = buildA4StuFooter_(`ค่าเฉลี่ยเฉพาะนักเรียนปกติ (${rC.regularCount} คน)`, rC.regStats, '#f1f5f9');
+        stuFooterRows = buildA4StuFooter_(`ค่าเฉลี่ยเฉพาะเด็กปกติ (${rC.regularCount} คน)`, rC.regStats, '#f1f5f9');
       } else {
-        stuFooterRows = buildA4StuFooter_(`ค่าเฉลี่ยรวมนักเรียนทั้งหมด (${rC.allTotalCount} คน)`, rC.allStats, '#f1f5f9');
+        stuFooterRows = buildA4StuFooter_(`ค่าเฉลี่ยรวมทั้งหมด (${rC.allTotalCount} คน)`, rC.allStats, '#f1f5f9');
         if (rC.specialCount > 0) {
-          stuFooterRows += buildA4StuFooter_(`ค่าเฉลี่ยเฉพาะนักเรียนปกติ (${rC.regularCount} คน — ไม่รวมพิเศษ ${rC.specialCount} คน)`, rC.regStats, '#ecfdf5');
+          stuFooterRows += buildA4StuFooter_(`ค่าเฉลี่ยเฉพาะเด็กปกติ (${rC.regularCount} คน / ไม่รวมพิเศษ ${rC.specialCount} คน)`, rC.regStats, '#ecfdf5');
         }
       }
     }
@@ -13654,28 +13654,36 @@
       const fontUrlReg = baseHref ? (baseHref + 'fonts/THSarabun.ttf') : './fonts/THSarabun.ttf';
       const fontUrlBold = baseHref ? (baseHref + 'fonts/THSarabun-Bold.ttf') : './fonts/THSarabun-Bold.ttf';
 
-      /* Ensure TH SarabunPSK fonts are loaded in the main document */
+      /* Use Google Fonts Sarabun (normalized web metrics twin of TH SarabunPSK) + extra bottom padding so html2canvas never drops Thai text onto table borders */
+      if (!document.getElementById('pngExportSarabunLink_')) {
+        const gf = document.createElement('link');
+        gf.id = 'pngExportSarabunLink_';
+        gf.rel = 'stylesheet';
+        gf.href = 'https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap';
+        document.head.appendChild(gf);
+      }
       if (!document.getElementById('pngExportFontStyle_')) {
         const fStyle = document.createElement('style');
         fStyle.id = 'pngExportFontStyle_';
         fStyle.textContent = [
           `@font-face { font-family: 'TH SarabunPSK'; src: url('${fontUrlReg}') format('truetype'); font-weight: 400; font-style: normal; font-display: block; }`,
           `@font-face { font-family: 'TH SarabunPSK'; src: url('${fontUrlBold}') format('truetype'); font-weight: 700; font-style: normal; font-display: block; }`,
-          `.png-a4-stage { width: 794px; background: #ffffff; color: #000000; padding: 34px 38px 40px; box-sizing: border-box; font-family: 'TH SarabunPSK', 'Sarabun', sans-serif !important; font-size: 15.5pt; line-height: 1.38; }`,
-          `.png-a4-stage * { box-sizing: border-box; font-family: 'TH SarabunPSK', 'Sarabun', sans-serif !important; }`,
-          `.png-a4-stage p { margin: 5pt 0; line-height: 1.4; }`,
+          `.png-a4-stage { width: 820px; background: #ffffff; color: #000000; padding: 34px 38px 42px; box-sizing: border-box; font-family: 'Sarabun', 'TH SarabunPSK', sans-serif !important; font-size: 13.5px; line-height: 1.5; }`,
+          `.png-a4-stage * { box-sizing: border-box; font-family: 'Sarabun', 'TH SarabunPSK', sans-serif !important; }`,
+          `.png-a4-stage p { margin: 6px 0; line-height: 1.55; }`,
           `.png-a4-stage .th-word { display: inline; white-space: nowrap; }`,
           `.png-a4-stage .th-cj { display: inline; font-size: 0px; line-height: 0; white-space: nowrap; }`,
           `.png-a4-stage .th-wj { display: inline; font-size: 0px; line-height: 0; white-space: normal; }`,
-          `.png-a4-stage table { width: 100%; border-collapse: collapse; margin: 5pt 0 8pt; table-layout: auto; }`,
+          `.png-a4-stage table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; table-layout: auto; }`,
           `.png-a4-stage table.doc-table { table-layout: fixed; }`,
-          `.png-a4-stage table th, .png-a4-stage table td { border: 1px solid #1e293b; padding: 4pt 5.5pt; font-size: 14.5pt; line-height: 1.3; vertical-align: middle; color: #000000; word-wrap: break-word; overflow-wrap: break-word; }`,
-          `.png-a4-stage table th { background: #e2e8f0; font-weight: 700; text-align: center; }`,
-          `.png-a4-stage .diag-1page { font-size: 13pt; line-height: 1.2; }`,
-          `.png-a4-stage .diag-1page table { margin: 3pt 0 5pt; table-layout: fixed; }`,
-          `.png-a4-stage .diag-1page table th, .png-a4-stage .diag-1page table td { padding: 2pt 3.5pt; font-size: 12.5pt; line-height: 1.15; }`,
-          `.png-a4-stage .diag-1page table.diag-2col th, .png-a4-stage .diag-1page table.diag-2col td { padding: 1.5pt 2.5pt; font-size: 12pt; line-height: 1.12; }`,
-          `.png-a4-stage .diag-1page .diag-mid-sep { border-left: 2px solid #334155 !important; }`
+          `.png-a4-stage table th, .png-a4-stage table td { border: 1px solid #334155; padding: 4px 6px 9px 6px; font-size: 13px; line-height: 1.45; vertical-align: middle; color: #000000; word-wrap: break-word; overflow-wrap: break-word; }`,
+          `.png-a4-stage table th { background: #e2e8f0; font-weight: 700; text-align: center; padding: 5px 6px 9px 6px; }`,
+          `.png-a4-stage .diag-1page { font-size: 13px; line-height: 1.4; }`,
+          `.png-a4-stage .diag-1page table { margin: 5px 0 8px; table-layout: fixed; }`,
+          `.png-a4-stage .diag-1page table th, .png-a4-stage .diag-1page table td { padding: 3px 5px 8px 5px; font-size: 12.5px; line-height: 1.38; }`,
+          `.png-a4-stage .diag-1page table.diag-2col th, .png-a4-stage .diag-1page table.diag-2col td { padding: 2px 4px 7px 4px; font-size: 11.5px; line-height: 1.32; }`,
+          `.png-a4-stage .diag-1page .diag-mid-sep { border-left: 2px solid #334155 !important; }`,
+          `.png-a4-stage .print3x-heading { margin-top: 10px !important; margin-bottom: 4px !important; line-height: 1.4 !important; }`
         ].join('\n');
         document.head.appendChild(fStyle);
       }
@@ -13693,14 +13701,14 @@
       if (document.fonts && document.fonts.ready) {
         await document.fonts.ready;
       }
-      await new Promise(r => setTimeout(r, 120));
+      await new Promise(r => setTimeout(r, 250));
 
       const canvas = await h2c(stage, {
         scale: 2,
         backgroundColor: '#ffffff',
         useCORS: true,
         logging: false,
-        windowWidth: 794
+        windowWidth: 820
       });
 
       const safeName = String(filename || 'รายงานผล_ONET_2569')
