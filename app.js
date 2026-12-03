@@ -13182,10 +13182,10 @@
         <table class="doc-table">
           <thead>
             <tr>
-              <th style="width:7%;">เลขที่</th>
-              <th style="width:${isSingle ? '31%' : '33%'};">ชื่อ - นามสกุลนักเรียน</th>
+              <th style="width:6.5%;">เลขที่</th>
+              <th style="width:${isSingle ? '29.5%' : '33.5%'};">ชื่อ - นามสกุลนักเรียน</th>
               ${isSingle
-                ? '<th style="width:9.5%;">คณิต (64)</th><th style="width:9.5%;">ไทย (61)</th><th style="width:9.5%;">วิทย์ (65)</th><th style="width:9.5%;">อังกฤษ (63)</th><th style="width:12%;">รวม (/400)</th><th style="width:12%;">เฉลี่ย (/100)</th>'
+                ? '<th style="width:9.5%;">คณิต (64)</th><th style="width:9.5%;">ไทย (61)</th><th style="width:9.5%;">วิทย์ (65)</th><th style="width:11.5%;">อังกฤษ (63)</th><th style="width:12%;">รวม (/400)</th><th style="width:12%;">เฉลี่ย (/100)</th>'
                 : '<th style="width:12%;">รวม Pre</th><th style="width:12%;">เฉลี่ย Pre</th><th style="width:12%;">รวม Post</th><th style="width:12%;">เฉลี่ย Post</th><th style="width:12%;">Gain</th>'}
             </tr>
           </thead>
@@ -13608,6 +13608,37 @@
     window.print();
   }
 
+  let _htmlToImagePromise = null;
+  function ensureHtmlToImage_() {
+    if (window.htmlToImage && typeof window.htmlToImage.toBlob === 'function') {
+      return Promise.resolve(window.htmlToImage);
+    }
+    if (_htmlToImagePromise) return _htmlToImagePromise;
+    const urls = [
+      'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js',
+      'https://unpkg.com/html-to-image@1.11.11/dist/html-to-image.js'
+    ];
+    _htmlToImagePromise = new Promise((resolve, reject) => {
+      const tryLoad = idx => {
+        if (idx >= urls.length) {
+          _htmlToImagePromise = null;
+          return reject(new Error('ไม่สามารถโหลดตัวสร้างรูปภาพ (html-to-image) ได้'));
+        }
+        const s = document.createElement('script');
+        s.src = urls[idx];
+        s.async = true;
+        s.onload = () => {
+          if (window.htmlToImage && typeof window.htmlToImage.toBlob === 'function') resolve(window.htmlToImage);
+          else tryLoad(idx + 1);
+        };
+        s.onerror = () => tryLoad(idx + 1);
+        document.head.appendChild(s);
+      };
+      tryLoad(0);
+    });
+    return _htmlToImagePromise;
+  }
+
   let _html2canvasPromise = null;
   function ensureHtml2Canvas_() {
     if (typeof window.html2canvas === 'function') return Promise.resolve(window.html2canvas);
@@ -13637,6 +13668,35 @@
     return _html2canvasPromise;
   }
 
+  async function buildEmbeddedThSarabunCss_() {
+    if (STATE._embeddedThSarabunCss) return STATE._embeddedThSarabunCss;
+    const baseHref = (window.location && window.location.href) ? window.location.href.replace(/[^/]*$/, '') : '';
+    const fontUrlReg = baseHref ? (baseHref + 'fonts/THSarabun.ttf') : './fonts/THSarabun.ttf';
+    const fontUrlBold = baseHref ? (baseHref + 'fonts/THSarabun-Bold.ttf') : './fonts/THSarabun-Bold.ttf';
+    const toDataUrl = async url => {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error('font fetch failed');
+      const blob = await resp.blob();
+      return await new Promise((res, rej) => {
+        const rd = new FileReader();
+        rd.onload = () => res(rd.result);
+        rd.onerror = rej;
+        rd.readAsDataURL(blob);
+      });
+    };
+    try {
+      const [regB64, boldB64] = await Promise.all([toDataUrl(fontUrlReg), toDataUrl(fontUrlBold)]);
+      STATE._embeddedThSarabunCss =
+        `@font-face { font-family: 'TH SarabunPSK'; src: url('${regB64}') format('truetype'); font-weight: 400; font-style: normal; font-display: block; }\n` +
+        `@font-face { font-family: 'TH SarabunPSK'; src: url('${boldB64}') format('truetype'); font-weight: 700; font-style: normal; font-display: block; }`;
+    } catch (e) {
+      STATE._embeddedThSarabunCss =
+        `@font-face { font-family: 'TH SarabunPSK'; src: url('${fontUrlReg}') format('truetype'); font-weight: 400; font-style: normal; font-display: block; }\n` +
+        `@font-face { font-family: 'TH SarabunPSK'; src: url('${fontUrlBold}') format('truetype'); font-weight: 700; font-style: normal; font-display: block; }`;
+    }
+    return STATE._embeddedThSarabunCss;
+  }
+
   async function exportHtmlAsPng_(filename, bodyHtml, triggerBtn) {
     if (!bodyHtml || !String(bodyHtml).trim()) {
       if (typeof showToast === 'function') showToast('ยังไม่มีข้อมูลรายงานสำหรับส่งออกเป็นรูปภาพ', 'error');
@@ -13649,81 +13709,100 @@
     }
     let stage = null;
     try {
-      const h2c = await ensureHtml2Canvas_();
-      const baseHref = (window.location && window.location.href) ? window.location.href.replace(/[^/]*$/, '') : '';
-      const fontUrlReg = baseHref ? (baseHref + 'fonts/THSarabun.ttf') : './fonts/THSarabun.ttf';
-      const fontUrlBold = baseHref ? (baseHref + 'fonts/THSarabun-Bold.ttf') : './fonts/THSarabun-Bold.ttf';
-
-      /* Use Google Fonts Sarabun (normalized web metrics twin of TH SarabunPSK) + extra bottom padding so html2canvas never drops Thai text onto table borders */
-      if (!document.getElementById('pngExportSarabunLink_')) {
-        const gf = document.createElement('link');
-        gf.id = 'pngExportSarabunLink_';
-        gf.rel = 'stylesheet';
-        gf.href = 'https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap';
-        document.head.appendChild(gf);
-      }
+      const fontEmbedCss = await buildEmbeddedThSarabunCss_();
       if (!document.getElementById('pngExportFontStyle_')) {
         const fStyle = document.createElement('style');
         fStyle.id = 'pngExportFontStyle_';
         fStyle.textContent = [
-          `@font-face { font-family: 'TH SarabunPSK'; src: url('${fontUrlReg}') format('truetype'); font-weight: 400; font-style: normal; font-display: block; }`,
-          `@font-face { font-family: 'TH SarabunPSK'; src: url('${fontUrlBold}') format('truetype'); font-weight: 700; font-style: normal; font-display: block; }`,
-          `.png-a4-stage { width: 820px; background: #ffffff; color: #000000; padding: 34px 38px 42px; box-sizing: border-box; font-family: 'Sarabun', 'TH SarabunPSK', sans-serif !important; font-size: 13.5px; line-height: 1.5; }`,
-          `.png-a4-stage * { box-sizing: border-box; font-family: 'Sarabun', 'TH SarabunPSK', sans-serif !important; }`,
-          `.png-a4-stage p { margin: 6px 0; line-height: 1.55; }`,
+          fontEmbedCss,
+          `.png-a4-stage { width: 794px; background: #ffffff; color: #000000; padding: 30px 36px 36px; box-sizing: border-box; font-family: 'TH SarabunPSK', Tahoma, sans-serif !important; font-synthesis: none !important; font-size: 16pt; line-height: 1.42; transform: none !important; zoom: 1 !important; }`,
+          `.png-a4-stage * { box-sizing: border-box; font-family: 'TH SarabunPSK', Tahoma, sans-serif !important; font-synthesis: none !important; }`,
+          `.png-a4-stage p { margin: 5pt 0; line-height: 1.44; }`,
           `.png-a4-stage .th-word { display: inline; white-space: nowrap; }`,
           `.png-a4-stage .th-cj { display: inline; font-size: 0px; line-height: 0; white-space: nowrap; }`,
           `.png-a4-stage .th-wj { display: inline; font-size: 0px; line-height: 0; white-space: normal; }`,
-          `.png-a4-stage table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; table-layout: auto; }`,
+          `.png-a4-stage table { width: 100%; border-collapse: collapse; margin: 5pt 0 9pt; table-layout: auto; }`,
           `.png-a4-stage table.doc-table { table-layout: fixed; }`,
-          `.png-a4-stage table th, .png-a4-stage table td { border: 1px solid #334155; padding: 4px 6px 9px 6px; font-size: 13px; line-height: 1.45; vertical-align: middle; color: #000000; word-wrap: break-word; overflow-wrap: break-word; }`,
-          `.png-a4-stage table th { background: #e2e8f0; font-weight: 700; text-align: center; padding: 5px 6px 9px 6px; }`,
-          `.png-a4-stage .diag-1page { font-size: 13px; line-height: 1.4; }`,
-          `.png-a4-stage .diag-1page table { margin: 5px 0 8px; table-layout: fixed; }`,
-          `.png-a4-stage .diag-1page table th, .png-a4-stage .diag-1page table td { padding: 3px 5px 8px 5px; font-size: 12.5px; line-height: 1.38; }`,
-          `.png-a4-stage .diag-1page table.diag-2col th, .png-a4-stage .diag-1page table.diag-2col td { padding: 2px 4px 7px 4px; font-size: 11.5px; line-height: 1.32; }`,
+          `.png-a4-stage table th, .png-a4-stage table td { border: 1px solid #1e293b; padding: 4pt 5.5pt; font-size: 15pt; line-height: 1.38; vertical-align: middle; color: #000000; word-wrap: break-word; overflow-wrap: break-word; }`,
+          `.png-a4-stage table th { background: #e2e8f0; font-weight: 700; text-align: center; }`,
+          `.png-a4-stage .diag-1page { font-size: 13.5pt; line-height: 1.3; }`,
+          `.png-a4-stage .diag-1page table { margin: 4pt 0 7pt; table-layout: fixed; }`,
+          `.png-a4-stage .diag-1page table th, .png-a4-stage .diag-1page table td { padding: 3pt 4.5pt; font-size: 13pt; line-height: 1.28; }`,
+          `.png-a4-stage .diag-1page table.diag-2col th, .png-a4-stage .diag-1page table.diag-2col td { padding: 2pt 3.5pt; font-size: 12.5pt; line-height: 1.22; }`,
           `.png-a4-stage .diag-1page .diag-mid-sep { border-left: 2px solid #334155 !important; }`,
-          `.png-a4-stage .print3x-heading { margin-top: 10px !important; margin-bottom: 4px !important; line-height: 1.4 !important; }`
+          `.png-a4-stage .print3x-heading { margin-top: 7pt !important; margin-bottom: 3pt !important; line-height: 1.35 !important; }`
         ].join('\n');
         document.head.appendChild(fStyle);
       }
 
+      /* print-3x Stage 3: Outer off-screen sandbox + clean inner targetNode (no left:-10000px on captured node!) */
       stage = document.createElement('div');
-      stage.className = 'png-a4-stage';
-      stage.style.position = 'fixed';
-      stage.style.left = '-10000px';
-      stage.style.top = '0';
-      stage.style.zIndex = '-1';
-      stage.style.pointerEvents = 'none';
-      stage.innerHTML = bodyHtml;
+      stage.id = 'print3x-png-sandbox';
+      stage.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;z-index:-1;pointer-events:none;overflow:visible;';
+      const targetNode = document.createElement('div');
+      targetNode.className = 'png-a4-stage';
+      targetNode.innerHTML = bodyHtml;
+      stage.appendChild(targetNode);
       document.body.appendChild(stage);
 
       if (document.fonts && document.fonts.ready) {
         await document.fonts.ready;
       }
-      await new Promise(r => setTimeout(r, 250));
+      const imgs = Array.from(targetNode.querySelectorAll('img'));
+      await Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(r => {
+        img.addEventListener('load', r, { once: true });
+        img.addEventListener('error', r, { once: true });
+      })));
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-      const canvas = await h2c(stage, {
-        scale: 2,
-        backgroundColor: '#ffffff',
-        useCORS: true,
-        logging: false,
-        windowWidth: 820
-      });
+      const capH = targetNode.scrollHeight;
+      let pngBlob = null;
+      try {
+        const hti = await ensureHtmlToImage_();
+        pngBlob = await hti.toBlob(targetNode, {
+          pixelRatio: 2.5,
+          backgroundColor: '#ffffff',
+          cacheBust: false,
+          fontEmbedCSS: fontEmbedCss,
+          width: 794,
+          height: capH
+        });
+      } catch (htiErr) {
+        console.warn('html-to-image fallback to html2canvas:', htiErr);
+        const h2c = await ensureHtml2Canvas_();
+        const canvas = await h2c(targetNode, {
+          scale: 2.5,
+          backgroundColor: '#ffffff',
+          useCORS: true,
+          allowTaint: false,
+          width: 794,
+          height: capH,
+          windowWidth: 794,
+          windowHeight: capH,
+          scrollX: 0,
+          scrollY: 0,
+          logging: false
+        });
+        pngBlob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+      }
 
+      if (!pngBlob) throw new Error('ไม่สามารถสร้างไฟล์รูปภาพ PNG ได้');
       const safeName = String(filename || 'รายงานผล_ONET_2569')
-        .replace(/[\\/:*?"<>|]+/g, '_')
+        .replace(/[^\u0E00-\u0E7Fa-zA-Z0-9._ -]+/g, ' ')
         .replace(/\s+/g, '_')
-        .slice(0, 120);
-      const dataUrl = canvas.toDataURL('image/png');
+        .trim()
+        .slice(0, 120) || 'รายงานผล_ONET_2569';
+      const dlName = safeName.endsWith('.png') ? safeName : `${safeName}.png`;
+      const blobUrl = URL.createObjectURL(pngBlob);
       const link = document.createElement('a');
-      link.href = dataUrl;
-      link.download = safeName.endsWith('.png') ? safeName : `${safeName}.png`;
+      link.href = blobUrl;
+      link.download = dlName;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (e) {} }, 15000);
 
-      if (typeof showToast === 'function') showToast(`บันทึกรูปภาพ ${link.download} เรียบร้อยแล้ว`, 'success');
+      if (typeof showToast === 'function') showToast(`บันทึกรูปภาพ ${dlName} เรียบร้อยแล้ว`, 'success');
     } catch (err) {
       console.error('exportHtmlAsPng_ error:', err);
       if (typeof showToast === 'function') showToast('ส่งออกรูปภาพไม่สำเร็จ: ' + (err && err.message ? err.message : err), 'error');
