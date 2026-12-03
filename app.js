@@ -10162,11 +10162,18 @@
       '.print3x-page-frame > thead > tr > td.print3x-frame-top { height: ' + cfg.top + '; border: none; padding: 0; }',
       '.print3x-page-frame > tfoot > tr > td.print3x-frame-bottom { height: ' + cfg.bottom + '; border: none; padding: 0; }',
       '.print3x-page-frame > tbody > tr > td.print3x-frame-body { border: none; padding: 0 ' + cfg.right + ' 0 ' + cfg.left + '; vertical-align: top; }',
-      'table.doc-table { width: 100%; border-collapse: collapse; table-layout: fixed; }',
-      'table.doc-table thead { display: table-header-group; }',
-      'table.doc-table tr { break-inside: avoid; page-break-inside: avoid; }',
-      'table.doc-table th, table.doc-table td { border: 1px solid #334155; padding: 4pt 6pt; vertical-align: top; word-wrap: break-word; overflow-wrap: break-word; line-height: 1.38; }',
-      '.print3x-heading { break-after: avoid; page-break-after: avoid; }',
+      '.print3x-doc-body { width: 100%; color: #000000; font-size: 16pt; line-height: 1.4; }',
+      '.print3x-doc-body p { margin: 6pt 0; line-height: 1.42; }',
+      '.print3x-doc-body .th-word { display: inline; white-space: nowrap; }',
+      '.print3x-doc-body .th-cj { display: inline; font-size: 0px; line-height: 0; white-space: nowrap; }',
+      '.print3x-doc-body .th-wj { display: inline; font-size: 0px; line-height: 0; white-space: normal; }',
+      '.print3x-doc-body table { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt; table-layout: auto; }',
+      '.print3x-doc-body table.doc-table { table-layout: fixed; }',
+      '.print3x-doc-body table thead { display: table-header-group; }',
+      '.print3x-doc-body table tr { break-inside: avoid; page-break-inside: avoid; }',
+      '.print3x-doc-body table th, .print3x-doc-body table td { border: 1px solid #1e293b; padding: 4pt 6pt; font-size: 15pt; line-height: 1.35; vertical-align: middle; color: #000000; word-wrap: break-word; overflow-wrap: break-word; }',
+      '.print3x-doc-body table th { background: #e2e8f0; font-weight: 700; text-align: center; }',
+      'h1, h2, h3, .print3x-heading { break-after: avoid; page-break-after: avoid; }',
       '.print3x-signature-block { break-inside: avoid; page-break-inside: avoid; }'
     ].join('\n');
 
@@ -10190,7 +10197,7 @@
         popup.document.body.innerHTML =
           '<table class="print3x-page-frame">' +
           '<thead><tr><td class="print3x-frame-top"></td></tr></thead>' +
-          '<tbody><tr><td class="print3x-frame-body">' + bodyHtml + '</td></tr></tbody>' +
+          '<tbody><tr><td class="print3x-frame-body"><div class="print3x-doc-body">' + bodyHtml + '</div></td></tr></tbody>' +
           '<tfoot><tr><td class="print3x-frame-bottom"></td></tr></tfoot>' +
           '</table>';
 
@@ -11807,9 +11814,11 @@
     `).join('');
 
     const a4AvgGain = hasFiniteNumber(r.avgGain) ? Number(r.avgGain) : 0;
+    const hasPostScores = Number(r.postCount || 0) > 0;
+    const gainDisplayTxt = hasPostScores ? `${a4AvgGain >= 0 ? '+' : ''}${fmtFixed(a4AvgGain, 2, '0.00')}` : 'รอสอบ Post';
 
     return `
-      <div style="text-align:center; font-size:19.5pt; font-weight:700; line-height:1.25;">
+      <div style="text-align:center; font-size:18pt; font-weight:700; line-height:1.28;">
         รายงานผลการวิเคราะห์คะแนนทดสอบคู่ขนาน Pre O-NET และ Post O-NET ปีการศึกษา 2569
       </div>
       <div style="text-align:center; font-size:15.5pt; font-weight:700; line-height:1.3;">
@@ -11836,8 +11845,8 @@
             <td style="text-align:center;">${r.preCount} คน</td>
             <td style="text-align:center; font-weight:700;">${fmtFixed(r.preAvg, 2, '0.00')}</td>
             <td style="text-align:center;">${r.postCount} คน</td>
-            <td style="text-align:center; font-weight:700;">${fmtFixed(r.postAvg, 2, '0.00')}</td>
-            <td style="text-align:center; font-weight:700;">${a4AvgGain >= 0 ? '+' : ''}${fmtFixed(a4AvgGain, 2, '0.00')}</td>
+            <td style="text-align:center; font-weight:700;">${hasPostScores ? fmtFixed(r.postAvg, 2, '0.00') : '-'}</td>
+            <td style="text-align:center; font-weight:700;">${gainDisplayTxt}</td>
           </tr>
         </tbody>
       </table>
@@ -14742,34 +14751,15 @@
       `;
     }).join('');
 
-    const w = window.open('', '_blank');
-    if (!w) {
-      showToast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาต Pop-up ก่อนครับ', 'error');
-      return;
-    }
-    w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>รายงานรีเช็กข้อสอบและเฉลย — ${escHtml(cached.titleLabel)}</title>
-      <style>
-        @page { size: A4 portrait; margin: 15mm 14mm; }
-        body { font-family: "TH SarabunPSK", "Sarabun", sans-serif; font-size: 16pt; color: #0f172a; margin: 0; }
-        h1 { font-size: 20pt; margin: 0 0 4px 0; }
-        .meta { font-size: 15pt; margin-bottom: 10px; color: #334155; }
-        table { width: 100%; border-collapse: collapse; font-size: 15pt; }
-        tr { page-break-inside: avoid; }
-        th { background: #f1f5f9; border: 1px solid #94a3b8; padding: 6px; text-align: center; }
-        @media print { .no-print { display: none !important; } }
-      </style></head><body>
-      <div class="no-print" style="padding:10px;background:#ecfdf5;border-bottom:1px solid #a7f3d0;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
-        <b>ตัวอย่างก่อนพิมพ์ขนาด A4 (TH SarabunPSK)</b>
-        <button onclick="window.print()" style="padding:6px 16px;font-weight:bold;cursor:pointer;background:#059669;color:#fff;border:none;border-radius:8px;">🖨️ สั่งพิมพ์ / บันทึกเป็น PDF</button>
-      </div>
-      <h1>รายงานผลการรีเช็กความถูกต้องข้อสอบ คำตอบเฉลย และวิธีคิด</h1>
-      <div class="meta"><b>ชุดข้อสอบ:</b> ${escHtml(cached.titleLabel)} | <b>สรุปผล:</b> ผ่านสมบูรณ์ ${r.passCount}/${r.totalItems} ข้อ • ต้องแก้ไขด่วน ${r.errorCount} ข้อ • ข้อสังเกต ${r.warnCount} ข้อ • รอส่งไฟล์ ${r.missingCount} ข้อ</div>
+    const auditBodyHtml = `
+      <div style="text-align:center;font-size:19pt;font-weight:700;line-height:1.25;margin-bottom:4pt;">รายงานผลการรีเช็กความถูกต้องข้อสอบ คำตอบเฉลย และวิธีคิด</div>
+      <div style="font-size:15pt;margin-bottom:8pt;color:#334155;"><b>ชุดข้อสอบ:</b> ${escHtml(cached.titleLabel)} | <b>สรุปผล:</b> ผ่านสมบูรณ์ ${r.passCount}/${r.totalItems} ข้อ • ต้องแก้ไขด่วน ${r.errorCount} ข้อ • ข้อสังเกต ${r.warnCount} ข้อ • รอส่งไฟล์ ${r.missingCount} ข้อ</div>
       <table>
         <thead><tr><th style="width:7%;">ข้อ</th><th style="width:20%;">ตัวชี้วัด / ผู้จัดทำ</th><th style="width:14%;">เฉลยที่ตรวจพบ</th><th style="width:13%;">สถานะ</th><th>รายละเอียดผลการตรวจสมการวิธีคิดและกติกา สทศ.</th></tr></thead>
         <tbody>${rowsHtml}</tbody>
       </table>
-    </body></html>`);
-    w.document.close();
+    `;
+    print3xPopoutA4_(`รายงานรีเช็กข้อสอบและเฉลย — ${cached.titleLabel}`, auditBodyHtml, 'officialReport');
   }
 
   function triggerLocalExamAuditPicker(mode) {
@@ -16634,39 +16624,19 @@
       </tr>
     `).join('');
 
-    const w = window.open('', '_blank');
-    if (!w) {
-      showToast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาต Pop-up ก่อนครับ', 'error');
-      return;
-    }
-    w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>ผังเช็กความครบถ้วนต้นฉบับ — ${escHtml(cur.subjectName)}</title>
-      <style>
-        @page { size: A4 portrait; margin: 15mm 14mm; }
-        body { font-family: "TH SarabunPSK", "Sarabun", sans-serif; font-size: 16pt; color: #0f172a; margin: 0; }
-        h1 { font-size: 20pt; margin: 0 0 4px 0; }
-        h2 { font-size: 17pt; margin: 14px 0 6px 0; }
-        table { width: 100%; border-collapse: collapse; font-size: 14.5pt; margin-bottom: 10px; }
-        th, td { border: 1px solid #94a3b8; padding: 5px 7px; vertical-align: top; }
-        th { background: #f1f5f9; text-align: center; }
-        tr { page-break-inside: avoid; }
-        @media print { .no-print { display: none !important; } }
-      </style></head><body>
-      <div class="no-print" style="padding:10px;background:#ecfdf5;border-bottom:1px solid #a7f3d0;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
-        <b>ใบเช็กลิสต์ความครบถ้วนทั้งเล่ม (A4)</b>
-        <button onclick="window.print()" style="padding:6px 16px;font-weight:bold;cursor:pointer;background:#059669;color:#fff;border:none;border-radius:8px;">🖨️ พิมพ์ / บันทึก PDF</button>
-      </div>
-      <h1>แบบติดตามความครบถ้วนต้นฉบับทั้งเล่ม: วิชา${escHtml(cur.subjectName)}</h1>
-      <div><b>ภาพรวม:</b> ส่งแล้ว <b>${cur.overallPct}%</b> (${cur.totalDoneSlots}/${cur.totalTargetSlots} รายการ | ผ่านแล้ว ${cur.approvedPct}%) | เทียบข้อสอบ: ${escHtml(round)} O-NET</div>
-      <h2>1. เล่มเอกสารยกระดับตามสาระฯ (ครบ ${cur.tutTotal} ตัวชี้วัด | นร. ${cur.tutStuDone}/${cur.tutTotal} | ครู ${cur.tutTchDone}/${cur.tutTotal})</h2>
+    const covBodyHtml = `
+      <div style="text-align:center;font-size:19pt;font-weight:700;line-height:1.25;margin-bottom:4pt;">แบบติดตามความครบถ้วนต้นฉบับทั้งเล่ม: วิชา${escHtml(cur.subjectName)}</div>
+      <div style="font-size:15pt;margin-bottom:8pt;"><b>ภาพรวม:</b> ส่งแล้ว <b>${cur.overallPct}%</b> (${cur.totalDoneSlots}/${cur.totalTargetSlots} รายการ | ผ่านแล้ว ${cur.approvedPct}%) | เทียบข้อสอบ: ${escHtml(round)} O-NET</div>
+      <h2 class="print3x-heading" style="font-size:16.5pt;margin:10pt 0 4pt;">1. เล่มเอกสารยกระดับตามสาระฯ (ครบ ${cur.tutTotal} ตัวชี้วัด | นร. ${cur.tutStuDone}/${cur.tutTotal} | ครู ${cur.tutTchDone}/${cur.tutTotal})</h2>
       <table>
         <thead><tr><th style="width:12%;">สาระ</th><th style="width:24%;">ตัวชี้วัด</th><th style="width:32%;">ฉบับที่ 3 (นักเรียน)</th><th style="width:32%;">ฉบับที่ 4 (ครู+เฉลย)</th></tr></thead>
         <tbody>${tutTableRows}</tbody>
       </table>
-      <h2>2. เล่มข้อสอบคู่ขนาน ${escHtml(round)} O-NET (ครบ ${cur.examTotal} ข้อ | นร. ${cur.examStuDone}/${cur.examTotal} | ครู ${cur.examTchDone}/${cur.examTotal})</h2>
+      <h2 class="print3x-heading" style="font-size:16.5pt;margin:12pt 0 4pt;">2. เล่มข้อสอบคู่ขนาน ${escHtml(round)} O-NET (ครบ ${cur.examTotal} ข้อ | นร. ${cur.examStuDone}/${cur.examTotal} | ครู ${cur.examTchDone}/${cur.examTotal})</h2>
       <table>
         <thead><tr><th style="width:8%;">ข้อ</th><th style="width:10%;">สาระ</th><th style="width:26%;">ตัวชี้วัด / รูปแบบ</th><th style="width:28%;">ฉบับที่ 1 (นักเรียน)</th><th style="width:28%;">ฉบับที่ 2 (ครู+เฉลย)</th></tr></thead>
         <tbody>${examTableRows}</tbody>
       </table>
-    </body></html>`);
-    w.document.close();
+    `;
+    print3xPopoutA4_(`ผังเช็กความครบถ้วนต้นฉบับ — ${cur.subjectName}`, covBodyHtml, 'officialReport');
   }
