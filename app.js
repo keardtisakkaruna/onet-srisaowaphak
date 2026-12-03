@@ -12533,7 +12533,7 @@
         : fmtFixed(scoreVal, 2, '-');
       const numScore = hasFiniteNumber(scoreVal) ? Number(scoreVal) : null;
       const excludedCls = (isRegOnly && st.isSpecial) ? 'opacity-45 bg-amber-50/50' : (st.isSpecial ? 'bg-amber-50/35' : '');
-      const specialChk = `<label onclick="event.stopPropagation()" class="inline-flex items-center justify-center gap-1 cursor-pointer select-none" title="ติ๊กเพื่อระบุว่าเป็นนักเรียนพิเศษ/เรียนรวม (LD)"><input type="checkbox" ${st.isSpecial ? 'checked' : ''} onchange="toggleStudentSpecialNeeds_('${escAttr(schoolId)}','${escAttr(st.studentId)}')" class="w-4 h-4 accent-amber-600 cursor-pointer"><span class="text-[11px] font-bold ${st.isSpecial ? 'text-amber-700' : 'text-slate-400'}">${st.isSpecial ? 'พิเศษ' : 'ปกติ'}</span></label>`;
+      const specialChk = `<label onclick="event.stopPropagation()" class="inline-flex items-center justify-center gap-1 cursor-pointer select-none" title="ติ๊กเพื่อระบุว่าเป็นนักเรียนพิเศษ/เรียนรวม (LD)"><input type="checkbox" ${st.isSpecial ? 'checked' : ''} onchange="toggleStudentSpecialNeeds_('${escHtml(schoolId)}','${escHtml(st.studentId)}')" class="w-4 h-4 accent-amber-600 cursor-pointer"><span class="text-[11px] font-bold ${st.isSpecial ? 'text-amber-700' : 'text-slate-400'}">${st.isSpecial ? 'พิเศษ' : 'ปกติ'}</span></label>`;
       const nameBadge = st.isSpecial ? ' <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">พิเศษ</span>' : '';
       const levelBadge = (isRegOnly && st.isSpecial)
         ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">ไม่คิดค่าเฉลี่ย</span>'
@@ -12885,7 +12885,7 @@
     /* Always show all students in the screen table so teachers can easily tick/untick special-needs status; gray out excluded special students in REGULAR_ONLY mode */
     const rowsHtml = (rC.allStudentsList || rC.combinedStudents).map((st, idx) => {
       const excludedCls = (isRegOnly && st.isSpecial) ? 'opacity-45 bg-amber-50/50' : (st.isSpecial ? 'bg-amber-50/40' : '');
-      const specialChk = `<label class="inline-flex items-center justify-center gap-1 cursor-pointer select-none" title="ติ๊กเพื่อระบุว่าเป็นนักเรียนพิเศษ/เรียนรวม (LD)"><input type="checkbox" ${st.isSpecial ? 'checked' : ''} onchange="toggleStudentSpecialNeeds_('${escAttr(rC.schoolId)}','${escAttr(st.studentId)}')" class="w-4 h-4 accent-amber-600 cursor-pointer"><span class="text-[11px] font-bold ${st.isSpecial ? 'text-amber-700' : 'text-slate-400'}">${st.isSpecial ? 'พิเศษ' : 'ปกติ'}</span></label>`;
+      const specialChk = `<label class="inline-flex items-center justify-center gap-1 cursor-pointer select-none" title="ติ๊กเพื่อระบุว่าเป็นนักเรียนพิเศษ/เรียนรวม (LD)"><input type="checkbox" ${st.isSpecial ? 'checked' : ''} onchange="toggleStudentSpecialNeeds_('${escHtml(rC.schoolId)}','${escHtml(st.studentId)}')" class="w-4 h-4 accent-amber-600 cursor-pointer"><span class="text-[11px] font-bold ${st.isSpecial ? 'text-amber-700' : 'text-slate-400'}">${st.isSpecial ? 'พิเศษ' : 'ปกติ'}</span></label>`;
       const nameBadge = st.isSpecial ? ' <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">พิเศษ/เรียนรวม</span>' : '';
       if (isCompare) {
         const gTxt = st.avgGain !== null ? `${st.avgGain >= 0 ? '+' : ''}${fmtFixed(st.avgGain, 2)}` : '-';
