@@ -11437,6 +11437,7 @@
     }
     STATE.currentAnswers = parsed;
     STATE.gradingDirty = false;
+    STATE.gradingTouchedItems = new Set();
 
     const badge = document.getElementById('gradeExistingBadge');
     if (badge) {
@@ -11688,7 +11689,13 @@
     if (items.length) focusGradingItem(items[0].itemNo, false);
   }
 
+  function markGradingItemTouched_(key) {
+    if (!STATE.gradingTouchedItems) STATE.gradingTouchedItems = new Set();
+    STATE.gradingTouchedItems.add(String(key));
+  }
+
   function onGradeTextAnswerInput(itemNo, val) {
+    markGradingItemTouched_(itemNo);
     if (val === '' || val === null || val === undefined) {
       delete STATE.currentAnswers[itemNo];
     } else {
@@ -11699,6 +11706,8 @@
   }
 
   function onGradeEssayRubricInput(itemNo) {
+    markGradingItemTouched_(itemNo);
+    markGradingItemTouched_(`${itemNo}_rubric`);
     const readClamp = (suffix, maxVal) => {
       const el = document.getElementById(`ansEssay_${itemNo}_${suffix}`);
       if (!el || el.value === '') return null;
@@ -11745,6 +11754,7 @@
   }
 
   function onGradeDualOrderInput(itemNo) {
+    markGradingItemTouched_(itemNo);
     const el1 = document.getElementById(`ansInp_${itemNo}_1`);
     const el2 = document.getElementById(`ansInp_${itemNo}_2`);
     const v1 = el1 ? String(el1.value).trim() : '';
@@ -11800,6 +11810,7 @@
   }
 
   function applyMcBubbleChoice(itemNo, choice, allowToggleOff) {
+    markGradingItemTouched_(itemNo);
     const currentlyActive = String(STATE.currentAnswers[itemNo] || '') === String(choice);
     if (allowToggleOff && currentlyActive) {
       delete STATE.currentAnswers[itemNo];
@@ -11820,6 +11831,7 @@
   }
 
   function updateComplexMcAnswer(itemNo) {
+    markGradingItemTouched_(itemNo);
     const parts = [1, 2, 3].map(i => {
       const el = document.getElementById(`cmx_${itemNo}_${i}`);
       return (el && el.value) ? el.value : '?';
@@ -11906,6 +11918,7 @@
         const curIt = STATE.gradingItems.find(it => Number(it.itemNo) === Number(curNo));
         if (!curIt) return;
         e.preventDefault();
+        markGradingItemTouched_(curIt.itemNo);
         delete STATE.currentAnswers[curIt.itemNo];
         [1, 2, 3, 4].forEach(c => {
           const b = document.getElementById(`bub_${curIt.itemNo}_${c}`);
@@ -11933,26 +11946,75 @@
     if (nextBtn) nextBtn.disabled = true;
 
     try {
+      const round = document.getElementById('gradeRound').value;
+      const subjectCode = document.getElementById('gradeSubjectCode').value;
+
+      /* Multi-teacher safe merge: fetch latest server answers first so another teacher's part (e.g. MC4 vs Essay) is NEVER overwritten */
+      let latestServerAnswers = {};
+      try {
+        const freshInit = await callGas('apiGetGradingSheetInit', {
+          authToken: STATE.authToken || '',
+          schoolId,
+          round,
+          subjectCode,
+          _bypassCache: true
+        });
+        if (freshInit && freshInit.ok && freshInit.savedByStudent) {
+          STATE.gradingSavedByStudent = freshInit.savedByStudent;
+          const latestRec = freshInit.savedByStudent[studentId];
+          if (latestRec && latestRec.answers && typeof latestRec.answers === 'object') {
+            latestServerAnswers = { ...latestRec.answers };
+          } else if (latestRec && latestRec.answersJson) {
+            try { latestServerAnswers = JSON.parse(latestRec.answersJson); } catch (e) {}
+          }
+        }
+      } catch (mergeFetchErr) {
+        const fallbackRec = (STATE.gradingSavedByStudent && STATE.gradingSavedByStudent[studentId]) || null;
+        if (fallbackRec && fallbackRec.answers && typeof fallbackRec.answers === 'object') {
+          latestServerAnswers = { ...fallbackRec.answers };
+        }
+      }
+
+      const mergedAnswers = { ...latestServerAnswers };
+      const touched = STATE.gradingTouchedItems || new Set();
+      const isEmptyVal = v => v === undefined || v === null || v === '' || v === '|' || v === '?|?|?';
+
+      touched.forEach(k => {
+        const v = STATE.currentAnswers[k];
+        if (isEmptyVal(v)) delete mergedAnswers[k];
+        else mergedAnswers[k] = v;
+      });
+      Object.keys(STATE.currentAnswers || {}).forEach(k => {
+        const v = STATE.currentAnswers[k];
+        if (!isEmptyVal(v) && mergedAnswers[k] === undefined) {
+          mergedAnswers[k] = v;
+        }
+      });
+
       const res = await callGas('apiSubmitDigitalAnswerSheet', {
         authToken: STATE.authToken || '',
-        round: document.getElementById('gradeRound').value,
-        subjectCode: document.getElementById('gradeSubjectCode').value,
+        round,
+        subjectCode,
         schoolId,
         studentId,
         studentName,
-        answers: STATE.currentAnswers,
+        answers: mergedAnswers,
         gradedBy: STATE.currentTeacher ? STATE.currentTeacher.fullName : ''
       });
       if (!res || !res.ok) { showToast((res && res.error) || 'บันทึกไม่สำเร็จ', 'error'); return; }
 
+      STATE.currentAnswers = mergedAnswers;
       STATE.gradingDirty = false;
+      STATE.gradingTouchedItems = new Set();
       if (!STATE.gradingSavedByStudent) STATE.gradingSavedByStudent = {};
       STATE.gradingSavedByStudent[studentId] = res.savedRecord || {
         studentId,
         totalScore: res.totalScore,
         maxScore: res.maxScore,
-        answersJson: JSON.stringify(STATE.currentAnswers)
+        answers: mergedAnswers,
+        answersJson: JSON.stringify(mergedAnswers)
       };
+      if (!goNext) renderDigitalAnswerSheetGrid();
 
       const stuObj = (STATE.gradingStudents || []).find(s => s.studentId === studentId);
       if (curOpt) {
