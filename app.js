@@ -10240,7 +10240,12 @@
       '.print3x-doc-body table th, .print3x-doc-body table td { border: 1px solid #1e293b; padding: 4pt 6pt; font-size: 15pt; line-height: 1.35; vertical-align: middle; color: #000000; word-wrap: break-word; overflow-wrap: break-word; }',
       '.print3x-doc-body table th { background: #e2e8f0; font-weight: 700; text-align: center; }',
       'h1, h2, h3, .print3x-heading { break-after: avoid; page-break-after: avoid; }',
-      '.print3x-signature-block { break-inside: avoid; page-break-inside: avoid; }'
+      '.print3x-signature-block { break-inside: avoid; page-break-inside: avoid; }',
+      '.print3x-doc-body .diag-1page { font-size: 13pt; line-height: 1.2; }',
+      '.print3x-doc-body .diag-1page table { margin: 3pt 0 5pt; table-layout: fixed; }',
+      '.print3x-doc-body .diag-1page table th, .print3x-doc-body .diag-1page table td { padding: 1.8pt 3.5pt; font-size: 12.5pt; line-height: 1.15; }',
+      '.print3x-doc-body .diag-1page table.diag-2col th, .print3x-doc-body .diag-1page table.diag-2col td { padding: 1.4pt 2.5pt; font-size: 12pt; line-height: 1.12; }',
+      '.print3x-doc-body .diag-1page .diag-mid-sep { border-left: 2px solid #334155 !important; }'
     ].join('\n');
 
     let popup = null;
@@ -12209,22 +12214,115 @@
       </tr>
     `).join('');
 
+    const fmtShortNum_ = v => {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return '0';
+      return Number(n.toFixed(2)).toString();
+    };
+    const allDetails = st.itemDetails || [];
+    const isLongDiagItem_ = d => String(d.correctKey || '').length > 10 || String(d.studentAns || '').length > 10;
+    const normalDetails = allDetails.filter(d => !isLongDiagItem_(d));
+    const longDetails = allDetails.filter(d => isLongDiagItem_(d));
+    const halfCount = Math.ceil(normalDetails.length / 2);
+    const renderHalfCells_ = (d, isRight) => {
+      const sepCls = isRight ? ' class="diag-mid-sep"' : '';
+      if (!d) {
+        return `<td${sepCls}></td><td></td><td></td><td></td><td></td>`;
+      }
+      const resColor = d.isCorrect ? '#047857' : '#be123c';
+      const resMark = d.isCorrect ? '✓' : '✗';
+      return `
+        <td${sepCls} style="text-align:center;font-weight:700;">${d.itemNo}</td>
+        <td style="text-align:left;">${escHtml(d.indicatorCode || '-')}</td>
+        <td style="text-align:center;">${escHtml(d.studentAns)}</td>
+        <td style="text-align:center;font-weight:700;">${escHtml(d.correctKey)}</td>
+        <td style="text-align:center;font-weight:700;color:${resColor};">${resMark} ${fmtShortNum_(d.earned)}/${fmtShortNum_(d.max)}</td>
+      `;
+    };
+    const twoColRowsHtml = normalDetails.length
+      ? Array.from({ length: halfCount }, (_, idx) => {
+          const leftItem = normalDetails[idx] || null;
+          const rightItem = normalDetails[idx + halfCount] || null;
+          return `<tr>${renderHalfCells_(leftItem, false)}${renderHalfCells_(rightItem, true)}</tr>`;
+        }).join('')
+      : '<tr><td colspan="10" style="text-align:center;">ไม่มีข้อมูลรายข้อ</td></tr>';
+
+    const longItemsTableHtml = longDetails.length
+      ? `
+        <table style="margin-top:3pt;">
+          <thead>
+            <tr>
+              <th style="width:6%;">ข้อ</th>
+              <th style="width:15%;">ตัวชี้วัด</th>
+              <th style="width:32%;">คำตอบนักเรียน</th>
+              <th style="width:32%;">เฉลย</th>
+              <th style="width:15%;">ผลคะแนน</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${longDetails.map(d => {
+              const resColor = d.isCorrect ? '#047857' : '#be123c';
+              const resMark = d.isCorrect ? '✓' : '✗';
+              return `<tr>
+                <td style="text-align:center;font-weight:700;">${d.itemNo}</td>
+                <td>${escHtml(d.indicatorCode || '-')}</td>
+                <td style="text-align:center;font-size:10.5pt;word-break:break-all;line-height:1.08;">${escHtml(d.studentAns)}</td>
+                <td style="text-align:center;font-size:10.5pt;font-weight:700;word-break:break-all;line-height:1.08;">${escHtml(d.correctKey)}</td>
+                <td style="text-align:center;font-weight:700;color:${resColor};">${resMark} ${fmtShortNum_(d.earned)}/${fmtShortNum_(d.max)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      `
+      : '';
+
+    const printDateTxt = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
     const printCardHtml = `
-      <div style="text-align:center;font-size:19pt;font-weight:700;">บัตรวิเคราะห์ผลสัมฤทธิ์รายบุคคล (${escHtml(roundLabel)})</div>
-      <div style="text-align:center;font-size:15.5pt;font-weight:700;margin-bottom:8pt;">รายวิชา${escHtml(p.subjectName)} (${escHtml(p.subjectCode)}) | ${escHtml(p.schoolTitle)}</div>
-      <table>
-        <tbody>
-          <tr><td style="font-weight:700;width:28%;background:#f8fafc;">เลขที่ / ชื่อ-นามสกุล</td><td style="font-weight:700;">เลขที่ ${escHtml(st.studentNo || '-')} ${escHtml(st.studentName || st.studentId)}</td></tr>
-          <tr><td style="font-weight:700;background:#f8fafc;">คะแนนที่ได้ / ระดับผล</td><td style="font-weight:700;">${fmtFixed(scoreVal, 2, '-')} / 100 คะแนน (${escHtml(levelTxt)})</td></tr>
-          <tr><td style="font-weight:700;background:#ecfdf5;">จุดเด่น (ทำได้ ≥50%)</td><td>${(st.strongIndicators && st.strongIndicators.length) ? escHtml(st.strongIndicators.join(', ')) : 'ยังไม่มีตัวชี้วัดที่ผ่านเกณฑ์'}</td></tr>
-          <tr><td style="font-weight:700;background:#fff1f2;">จุดควรพัฒนา (&lt;50%)</td><td>${(st.weakIndicators && st.weakIndicators.length) ? escHtml(st.weakIndicators.join(', ')) : (st.hasDiagDetail ? 'ผ่านครบทุกตัวชี้วัด' : '-')}</td></tr>
-        </tbody>
-      </table>
-      <div class="print3x-heading" style="font-size:16pt;font-weight:700;margin-top:8pt;">รายละเอียดผลการตรวจรายข้อ</div>
-      <table>
-        <thead><tr><th style="width:10%;">ข้อ</th><th style="width:26%;">ตัวชี้วัด</th><th style="width:22%;">คำตอบนักเรียน</th><th style="width:22%;">เฉลย</th><th style="width:20%;">คะแนนที่ได้</th></tr></thead>
-        <tbody>${(st.itemDetails || []).map(d => `<tr><td style="text-align:center;">${d.itemNo}</td><td>${escHtml(d.indicatorCode)}</td><td style="text-align:center;">${escHtml(d.studentAns)}</td><td style="text-align:center;font-weight:700;">${escHtml(d.correctKey)}</td><td style="text-align:center;font-weight:700;">${d.isCorrect ? 'ถูก' : 'ผิด'} (${fmtFixed(d.earned, 2)}/${d.max})</td></tr>`).join('') || '<tr><td colspan="5" style="text-align:center;">ไม่มีข้อมูลรายข้อ</td></tr>'}</tbody>
-      </table>
+      <div class="diag-1page">
+        <div style="text-align:center;font-size:16.5pt;font-weight:700;line-height:1.15;">บัตรวิเคราะห์ผลสัมฤทธิ์รายบุคคล (${escHtml(roundLabel)})</div>
+        <div style="text-align:center;font-size:13.5pt;font-weight:700;margin-bottom:4pt;line-height:1.15;">รายวิชา${escHtml(p.subjectName)} (${escHtml(p.subjectCode)}) | ${escHtml(p.schoolTitle)}</div>
+        <table>
+          <tbody>
+            <tr>
+              <td style="font-weight:700;width:18%;background:#f8fafc;">เลขที่ / ชื่อ-สกุล</td>
+              <td style="font-weight:700;width:40%;">เลขที่ ${escHtml(st.studentNo || '-')} ${escHtml(st.studentName || st.studentId)}</td>
+              <td style="font-weight:700;width:16%;background:#f8fafc;">คะแนน / ระดับ</td>
+              <td style="font-weight:700;width:26%;color:${levelColor};">${fmtFixed(scoreVal, 2, '-')} / 100 (${escHtml(levelTxt)})</td>
+            </tr>
+            <tr>
+              <td style="font-weight:700;background:#ecfdf5;">จุดเด่น (≥50%)</td>
+              <td colspan="3">${(st.strongIndicators && st.strongIndicators.length) ? escHtml(st.strongIndicators.join(', ')) : 'ยังไม่มีตัวชี้วัดที่ผ่านเกณฑ์'}</td>
+            </tr>
+            <tr>
+              <td style="font-weight:700;background:#fff1f2;">จุดควรพัฒนา (&lt;50%)</td>
+              <td colspan="3">${(st.weakIndicators && st.weakIndicators.length) ? escHtml(st.weakIndicators.join(', ')) : (st.hasDiagDetail ? 'ผ่านครบทุกตัวชี้วัด ✓' : '-')}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="print3x-heading" style="font-size:13.5pt;font-weight:700;margin:4pt 0 2pt;">รายละเอียดผลการตรวจรายข้อ (${allDetails.length} ข้อ)</div>
+        <table class="diag-2col">
+          <thead>
+            <tr>
+              <th style="width:5.5%;">ข้อ</th>
+              <th style="width:16.5%;">ตัวชี้วัด</th>
+              <th style="width:7%;">ตอบ</th>
+              <th style="width:7%;">เฉลย</th>
+              <th style="width:14%;">ผลคะแนน</th>
+              <th class="diag-mid-sep" style="width:5.5%;">ข้อ</th>
+              <th style="width:16.5%;">ตัวชี้วัด</th>
+              <th style="width:7%;">ตอบ</th>
+              <th style="width:7%;">เฉลย</th>
+              <th style="width:14%;">ผลคะแนน</th>
+            </tr>
+          </thead>
+          <tbody>${twoColRowsHtml}</tbody>
+        </table>
+        ${longItemsTableHtml}
+        <div class="print3x-signature-block" style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:8pt;font-size:12.5pt;">
+          <div>หมายเหตุ: ✓ = ถูก/ได้คะแนน, ✗ = ผิด/ควรเสริม &nbsp;|&nbsp; พิมพ์เมื่อ ${escHtml(printDateTxt)}</div>
+          <div style="text-align:center;">ลงชื่อ .................................................... ครูผู้สอน / ผู้ปกครองรับทราบ</div>
+        </div>
+      </div>
     `;
     STATE.lastStudentDiagPrintHtml = printCardHtml;
     STATE.lastStudentDiagPrintTitle = `บัตรวิเคราะห์รายบุคคล_${st.studentName || st.studentId}_${p.subjectName}`;
@@ -12244,7 +12342,7 @@
             <div class="text-base sm:text-lg font-bold">เลขที่ ${escHtml(st.studentNo || '-')} ${escHtml(st.studentName || st.studentId)}</div>
           </div>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="print3xPopoutA4_(STATE.lastStudentDiagPrintTitle, STATE.lastStudentDiagPrintHtml, 'officialReport')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold">🖨️ พิมพ์การ์ด A4</button>
+            <button type="button" onclick="print3xPopoutA4_(STATE.lastStudentDiagPrintTitle, STATE.lastStudentDiagPrintHtml, 'compact')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold">🖨️ พิมพ์การ์ด 1 หน้า A4</button>
             <button type="button" onclick="document.getElementById('studentDiagCardOverlay').remove()" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">✕ ปิด</button>
           </div>
         </div>
