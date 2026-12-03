@@ -691,18 +691,84 @@
     return parsed;
   }
 
+  const GAS_READ_CACHE_TTL_MS = {
+    apiGetSchoolAnalytics: 90000,
+    apiGetGradingSheetInit: 90000,
+    apiListStudentsBySchool: 120000,
+    apiGetSubmissions: 60000,
+    apiGetExamIocData: 60000,
+    apiGetSuperAdminDashboard: 45000,
+    apiListPracticeItems: 120000,
+    apiGetStudentPortalData: 60000
+  };
+  const GAS_READ_CACHE_ = new Map();
+  const GAS_INFLIGHT_ = new Map();
+
+  function clearGasReadCache_(prefix = '') {
+    if (!prefix) {
+      GAS_READ_CACHE_.clear();
+      return;
+    }
+    for (const k of GAS_READ_CACHE_.keys()) {
+      if (k.startsWith(prefix)) GAS_READ_CACHE_.delete(k);
+    }
+  }
+
+  function makeGasCacheKey_(fnName, payload) {
+    if (!payload || typeof payload !== 'object') return fnName + '::';
+    const clean = {};
+    Object.keys(payload).sort().forEach(k => {
+      if (k === 'authToken' || k === '_ts') return;
+      clean[k] = payload[k];
+    });
+    return fnName + '::' + JSON.stringify(clean);
+  }
+
   function callGas(fnName, payload) {
     const hasPayload = arguments.length >= 2 && payload !== undefined;
-    if (typeof google !== 'undefined' && google.script && google.script.run) {
-      return new Promise((resolve, reject) => {
-        const runner = google.script.run
-          .withSuccessHandler(res => resolve(res))
-          .withFailureHandler(err => reject(err));
-        if (!hasPayload) runner[fnName]();
-        else runner[fnName](payload);
-      });
+    const ttl = GAS_READ_CACHE_TTL_MS[fnName] || 0;
+    const isReadCacheable = ttl > 0 && !(payload && payload._bypassCache);
+    const cacheKey = isReadCacheable ? makeGasCacheKey_(fnName, payload) : '';
+
+    /* Automatically clear read cache on any write/mutation API so data is never stale */
+    if (!ttl && fnName !== 'apiGetBootstrapData' && !/^api(?:Get|List)/.test(fnName)) {
+      GAS_READ_CACHE_.clear();
     }
-    return callGasViaFetch_(fnName, payload, hasPayload);
+
+    if (isReadCacheable) {
+      const hit = GAS_READ_CACHE_.get(cacheKey);
+      if (hit && (Date.now() - hit.ts) < ttl) {
+        return Promise.resolve(hit.data);
+      }
+      if (GAS_INFLIGHT_.has(cacheKey)) {
+        return GAS_INFLIGHT_.get(cacheKey);
+      }
+    }
+
+    const execPromise = (typeof google !== 'undefined' && google.script && google.script.run)
+      ? new Promise((resolve, reject) => {
+          const runner = google.script.run
+            .withSuccessHandler(res => resolve(res))
+            .withFailureHandler(err => reject(err));
+          if (!hasPayload) runner[fnName]();
+          else runner[fnName](payload);
+        })
+      : callGasViaFetch_(fnName, payload, hasPayload);
+
+    if (!isReadCacheable) return execPromise;
+
+    const tracked = execPromise.then(res => {
+      GAS_INFLIGHT_.delete(cacheKey);
+      if (res && res.ok !== false) {
+        GAS_READ_CACHE_.set(cacheKey, { ts: Date.now(), data: res });
+      }
+      return res;
+    }).catch(err => {
+      GAS_INFLIGHT_.delete(cacheKey);
+      throw err;
+    });
+    GAS_INFLIGHT_.set(cacheKey, tracked);
+    return tracked;
   }
 
   let _toastTimer = null;
