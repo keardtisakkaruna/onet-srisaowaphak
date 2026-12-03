@@ -12458,6 +12458,7 @@
             <div class="text-base sm:text-lg font-bold">เลขที่ ${escHtml(st.studentNo || '-')} ${escHtml(st.studentName || st.studentId)}</div>
           </div>
           <div class="flex items-center gap-2">
+            <button type="button" onclick="exportStudentDiagCardAsPng_(this)" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold">🖼️ บันทึกรูป (.png)</button>
             <button type="button" onclick="print3xPopoutA4_(STATE.lastStudentDiagPrintTitle, STATE.lastStudentDiagPrintHtml, 'compact')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold">🖨️ พิมพ์การ์ด 1 หน้า A4</button>
             <button type="button" onclick="document.getElementById('studentDiagCardOverlay').remove()" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold">✕ ปิด</button>
           </div>
@@ -12952,6 +12953,7 @@
           <div class="text-xs opacity-75">เรียงตามเลขที่นักเรียน • ติ๊กช่อง <b>"พิเศษ/เรียนรวม"</b> เพื่อแยกคิดค่าเฉลี่ยเด็กปกติเสนอ ผอ. ได้ทันที</div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="exportCurrentReportAsPng_(this)" class="gw-btn-soft text-xs !py-1.5 !px-3 !font-bold">🖼️ ส่งออกรูป (.png)</button>
           <button type="button" onclick="triggerPrintA4Report()" class="gw-btn-primary text-xs !py-1.5 !px-3">🖨️ พิมพ์รายงาน 4 วิชา (A4)</button>
           <button type="button" onclick="exportOfficialAnalyticsDocx()" class="gw-btn-soft text-xs !py-1.5 !px-3 !font-bold">📄 Word (.docx)</button>
         </div>
@@ -13584,6 +13586,144 @@
       return;
     }
     window.print();
+  }
+
+  let _html2canvasPromise = null;
+  function ensureHtml2Canvas_() {
+    if (typeof window.html2canvas === 'function') return Promise.resolve(window.html2canvas);
+    if (_html2canvasPromise) return _html2canvasPromise;
+    const urls = [
+      'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+      'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'
+    ];
+    _html2canvasPromise = new Promise((resolve, reject) => {
+      const tryLoad = idx => {
+        if (idx >= urls.length) {
+          _html2canvasPromise = null;
+          return reject(new Error('ไม่สามารถโหลดตัวสร้างรูปภาพ (html2canvas) ได้'));
+        }
+        const s = document.createElement('script');
+        s.src = urls[idx];
+        s.async = true;
+        s.onload = () => {
+          if (typeof window.html2canvas === 'function') resolve(window.html2canvas);
+          else tryLoad(idx + 1);
+        };
+        s.onerror = () => tryLoad(idx + 1);
+        document.head.appendChild(s);
+      };
+      tryLoad(0);
+    });
+    return _html2canvasPromise;
+  }
+
+  async function exportHtmlAsPng_(filename, bodyHtml, triggerBtn) {
+    if (!bodyHtml || !String(bodyHtml).trim()) {
+      if (typeof showToast === 'function') showToast('ยังไม่มีข้อมูลรายงานสำหรับส่งออกเป็นรูปภาพ', 'error');
+      return;
+    }
+    const origBtnHtml = triggerBtn ? triggerBtn.innerHTML : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.innerHTML = '⏳ กำลังสร้างรูป...';
+    }
+    let stage = null;
+    try {
+      const h2c = await ensureHtml2Canvas_();
+      const baseHref = (window.location && window.location.href) ? window.location.href.replace(/[^/]*$/, '') : '';
+      const fontUrlReg = baseHref ? (baseHref + 'fonts/THSarabun.ttf') : './fonts/THSarabun.ttf';
+      const fontUrlBold = baseHref ? (baseHref + 'fonts/THSarabun-Bold.ttf') : './fonts/THSarabun-Bold.ttf';
+
+      /* Ensure TH SarabunPSK fonts are loaded in the main document */
+      if (!document.getElementById('pngExportFontStyle_')) {
+        const fStyle = document.createElement('style');
+        fStyle.id = 'pngExportFontStyle_';
+        fStyle.textContent = [
+          `@font-face { font-family: 'TH SarabunPSK'; src: url('${fontUrlReg}') format('truetype'); font-weight: 400; font-style: normal; font-display: block; }`,
+          `@font-face { font-family: 'TH SarabunPSK'; src: url('${fontUrlBold}') format('truetype'); font-weight: 700; font-style: normal; font-display: block; }`,
+          `.png-a4-stage { width: 794px; background: #ffffff; color: #000000; padding: 34px 38px 40px; box-sizing: border-box; font-family: 'TH SarabunPSK', 'Sarabun', sans-serif !important; font-size: 15.5pt; line-height: 1.38; }`,
+          `.png-a4-stage * { box-sizing: border-box; font-family: 'TH SarabunPSK', 'Sarabun', sans-serif !important; }`,
+          `.png-a4-stage p { margin: 5pt 0; line-height: 1.4; }`,
+          `.png-a4-stage .th-word { display: inline; white-space: nowrap; }`,
+          `.png-a4-stage .th-cj { display: inline; font-size: 0px; line-height: 0; white-space: nowrap; }`,
+          `.png-a4-stage .th-wj { display: inline; font-size: 0px; line-height: 0; white-space: normal; }`,
+          `.png-a4-stage table { width: 100%; border-collapse: collapse; margin: 5pt 0 8pt; table-layout: auto; }`,
+          `.png-a4-stage table.doc-table { table-layout: fixed; }`,
+          `.png-a4-stage table th, .png-a4-stage table td { border: 1px solid #1e293b; padding: 4pt 5.5pt; font-size: 14.5pt; line-height: 1.3; vertical-align: middle; color: #000000; word-wrap: break-word; overflow-wrap: break-word; }`,
+          `.png-a4-stage table th { background: #e2e8f0; font-weight: 700; text-align: center; }`,
+          `.png-a4-stage .diag-1page { font-size: 13pt; line-height: 1.2; }`,
+          `.png-a4-stage .diag-1page table { margin: 3pt 0 5pt; table-layout: fixed; }`,
+          `.png-a4-stage .diag-1page table th, .png-a4-stage .diag-1page table td { padding: 2pt 3.5pt; font-size: 12.5pt; line-height: 1.15; }`,
+          `.png-a4-stage .diag-1page table.diag-2col th, .png-a4-stage .diag-1page table.diag-2col td { padding: 1.5pt 2.5pt; font-size: 12pt; line-height: 1.12; }`,
+          `.png-a4-stage .diag-1page .diag-mid-sep { border-left: 2px solid #334155 !important; }`
+        ].join('\n');
+        document.head.appendChild(fStyle);
+      }
+
+      stage = document.createElement('div');
+      stage.className = 'png-a4-stage';
+      stage.style.position = 'fixed';
+      stage.style.left = '-10000px';
+      stage.style.top = '0';
+      stage.style.zIndex = '-1';
+      stage.style.pointerEvents = 'none';
+      stage.innerHTML = bodyHtml;
+      document.body.appendChild(stage);
+
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+      await new Promise(r => setTimeout(r, 120));
+
+      const canvas = await h2c(stage, {
+        scale: 2,
+        backgroundColor: '#ffffff',
+        useCORS: true,
+        logging: false,
+        windowWidth: 794
+      });
+
+      const safeName = String(filename || 'รายงานผล_ONET_2569')
+        .replace(/[\\/:*?"<>|]+/g, '_')
+        .replace(/\s+/g, '_')
+        .slice(0, 120);
+      const dataUrl = canvas.toDataURL('image/png');
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = safeName.endsWith('.png') ? safeName : `${safeName}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      if (typeof showToast === 'function') showToast(`บันทึกรูปภาพ ${link.download} เรียบร้อยแล้ว`, 'success');
+    } catch (err) {
+      console.error('exportHtmlAsPng_ error:', err);
+      if (typeof showToast === 'function') showToast('ส่งออกรูปภาพไม่สำเร็จ: ' + (err && err.message ? err.message : err), 'error');
+    } finally {
+      if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.innerHTML = origBtnHtml;
+      }
+    }
+  }
+
+  function exportCurrentReportAsPng_(triggerBtn) {
+    const printArea = document.getElementById('printArea');
+    const html = printArea ? printArea.innerHTML : '';
+    const p = STATE.lastAnalyticsPayload || {};
+    const modeTag = p.reportMode === 'POST_ONLY' ? 'Post' : (p.reportMode === 'COMPARE' ? 'Pre_vs_Post' : 'Pre');
+    const cohortTag = (p.r && p.r.cohortMode === 'REGULAR_ONLY') ? 'เฉพาะเด็กปกติ' : 'รวมทั้งหมด';
+    const subTag = p.subjectCode === 'ALL_4' ? 'รวม4วิชา' : (p.subjectName || p.subjectCode || 'รายงาน');
+    const schoolTag = (p.schoolTitle || 'โรงเรียน').replace(/\(.*?\)/g, '').trim();
+    const fname = `รายงาน_${subTag}_${modeTag}_${cohortTag}_${schoolTag}`;
+    return exportHtmlAsPng_(fname, html, triggerBtn);
+  }
+
+  function exportStudentDiagCardAsPng_(triggerBtn) {
+    const html = STATE.lastStudentDiagPrintHtml || '';
+    const title = STATE.lastStudentDiagPrintTitle || 'บัตรวิเคราะห์รายบุคคล';
+    return exportHtmlAsPng_(title, html, triggerBtn);
   }
 
   function normalizeClientThaiPrefix(rawPrefix) {
